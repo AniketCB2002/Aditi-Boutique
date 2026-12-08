@@ -530,12 +530,12 @@
               class="relative aspect-[3/4] w-full overflow-hidden bg-[#F7F7F7] cursor-pointer rounded-[2px] border border-[#E5E5E5]/70 group-hover:border-[#111111]/30 editorial-transition"
               style="aspect-ratio: 3 / 4;"
             >
-              <img src="${activeCardPrimary}" alt="${product.title} — ${selectedColor.name}" loading="lazy"
+              <img data-card-img="${product.id}" src="${activeCardPrimary}" alt="${product.title} — ${selectedColor.name}" loading="lazy"
                 onload="if(this.naturalWidth&&this.naturalHeight){const r=this.naturalWidth/this.naturalHeight;if(r<0.68||r>0.82){this.classList.remove('object-cover');this.classList.add('object-contain');}}"
-                class="w-full h-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.03] pointer-events-none" />
-              ${showColorTint ? `<div class="absolute inset-0 pointer-events-none" style="background-color: ${selectedColor.hex}; mix-blend-mode: color; opacity: 0.34;"></div>` : ''}
+                class="w-full h-full object-cover object-center transition-all duration-300 ease-out group-hover:scale-[1.03] pointer-events-none" />
+              <div data-card-tint="${product.id}" class="absolute inset-0 pointer-events-none ${showColorTint ? '' : 'hidden'}" style="background-color: ${selectedColor.hex}; mix-blend-mode: color; opacity: 0.34;"></div>
               <div class="absolute top-2.5 left-2.5 flex flex-col gap-1 pointer-events-none">${badgeHtml}</div>
-              <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 px-1.5 py-1 bg-white/90 backdrop-blur-sm border border-[#E5E5E5] rounded-full pointer-events-none">
+              <div data-card-dots="${product.id}" class="absolute top-2.5 right-2.5 flex items-center gap-1.5 px-1.5 py-1 bg-white/90 backdrop-blur-sm border border-[#E5E5E5] rounded-full pointer-events-none">
                 ${product.colors.map((c, cIdx) => `<span class="rounded-full transition-all duration-200 ${selectedColorIdx === cIdx ? 'w-2.5 h-2.5 ring-1 ring-[#111111] ring-offset-1' : 'w-1.5 h-1.5 opacity-55'}" style="background-color: ${c.hex};"></span>`).join('')}
               </div>
               ${cardPhotos.length > 1 ? `
@@ -572,7 +572,7 @@
               </div>
               <div class="flex items-center gap-1.5 pt-0.5" role="group" aria-label="Colors for ${product.title}">
                 ${swatchesHtml}
-                <span class="text-[12px] text-[#666666] ml-1">${selectedColor.name}</span>
+                <span data-card-color-name="${product.id}" class="text-[12px] text-[#666666] ml-1">${selectedColor.name}</span>
               </div>
             </div>
           </article>
@@ -1130,9 +1130,10 @@
       const swatchBtn = target.closest('[data-swatch-product]');
       if (swatchBtn) {
         e.stopPropagation();
-        state.selectedColorsByProduct[swatchBtn.dataset.swatchProduct] = Number(swatchBtn.dataset.swatchIdx);
-        state.cardImageIdxByProduct[swatchBtn.dataset.swatchProduct] = 0;
-        renderProducts();
+        const pid = swatchBtn.dataset.swatchProduct;
+        state.selectedColorsByProduct[pid] = Number(swatchBtn.dataset.swatchIdx);
+        state.cardImageIdxByProduct[pid] = 0;
+        updateCardColor(pid);
         return;
       }
 
@@ -1147,7 +1148,7 @@
         const total = prod ? getProductColorPhotos(prod, colorIdx).length : 2;
         const cur = state.cardImageIdxByProduct[pid] || 0;
         state.cardImageIdxByProduct[pid] = (cur + step + total) % total;
-        renderProducts();
+        updateCardImage(pid);
         return;
       }
 
@@ -1329,6 +1330,60 @@
       }
     }
 
+    function updateCardColor(pid) {
+      const prod = PRODUCTS.find((p) => p.id === pid);
+      if (!prod) return;
+      const colorIdx = state.selectedColorsByProduct[pid] || 0;
+      const selectedColor = prod.colors[colorIdx] || prod.colors[0];
+      if (!selectedColor) return;
+
+      updateCardImage(pid);
+
+      const hasColorPhotos = Boolean(selectedColor.image || (Array.isArray(selectedColor.images) && selectedColor.images.some(Boolean)));
+      const showColorTint = !hasColorPhotos && colorIdx > 0;
+      const tintEl = document.querySelector(`[data-card-tint="${pid}"]`);
+      if (tintEl) {
+        tintEl.style.backgroundColor = selectedColor.hex;
+        tintEl.classList.toggle('hidden', !showColorTint);
+      }
+
+      const dotsEl = document.querySelector(`[data-card-dots="${pid}"]`);
+      if (dotsEl) {
+        dotsEl.innerHTML = prod.colors
+          .map((c, cIdx) => `<span class="rounded-full transition-all duration-200 ${colorIdx === cIdx ? 'w-2.5 h-2.5 ring-1 ring-[#111111] ring-offset-1' : 'w-1.5 h-1.5 opacity-55'}" style="background-color: ${c.hex};"></span>`)
+          .join('');
+      }
+
+      document.querySelectorAll(`[data-swatch-product="${pid}"]`).forEach((btn) => {
+        const idx = Number(btn.dataset.swatchIdx);
+        const active = idx === colorIdx;
+        btn.setAttribute('aria-pressed', String(active));
+        btn.className = `w-4 h-4 rounded-full border editorial-transition flex items-center justify-center ${active ? 'border-[#111111] ring-1 ring-[#111111] ring-offset-1 scale-110' : 'border-[#E5E5E5] hover:border-[#666666]'}`;
+      });
+
+      const nameEl = document.querySelector(`[data-card-color-name="${pid}"]`);
+      if (nameEl) nameEl.textContent = selectedColor.name;
+    }
+
+    function updateCardImage(pid) {
+      const prod = PRODUCTS.find((p) => p.id === pid);
+      if (!prod) return;
+      const imgEl = document.querySelector(`img[data-card-img="${pid}"]`);
+      if (!imgEl) return;
+      const colorIdx = state.selectedColorsByProduct[pid] || 0;
+      const photos = getProductColorPhotos(prod, colorIdx);
+      if (!photos.length) return;
+      const cur = state.cardImageIdxByProduct[pid] || 0;
+      const nextSrc = photos[((cur % photos.length) + photos.length) % photos.length];
+      if (imgEl.src !== nextSrc) {
+        imgEl.style.opacity = '0.35';
+        imgEl.src = nextSrc;
+        requestAnimationFrame(() => {
+          imgEl.style.opacity = '1';
+        });
+      }
+    }
+
     function handleSwipeEnd(clientX) {
       if (!swipeCardId && !swipeInQuickView) return;
       const dx = clientX - swipeStartX;
@@ -1342,7 +1397,7 @@
           const step = dx < 0 ? 1 : -1;
           const cur = state.cardImageIdxByProduct[swipeCardId] || 0;
           state.cardImageIdxByProduct[swipeCardId] = (cur + step + total) % total;
-          renderProducts();
+          updateCardImage(swipeCardId);
         } else if (swipeInQuickView && state.quickView) {
           const total = getProductColorPhotos(state.quickView.product, state.quickView.colorIdx).length;
           const step = dx < 0 ? 1 : -1;

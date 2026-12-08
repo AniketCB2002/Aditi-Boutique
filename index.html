@@ -66,6 +66,7 @@
 
     .editorial-transition {
       transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .lookbook-track {
@@ -89,6 +90,7 @@
         opacity: 0;
         transform: translateY(16px);
       }
+
       to {
         opacity: 1;
         transform: translateY(0);
@@ -100,10 +102,21 @@
       animation: heroRevealUp 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .hero-delay-1 { animation-delay: 80ms; }
-    .hero-delay-2 { animation-delay: 160ms; }
-    .hero-delay-3 { animation-delay: 240ms; }
-    .hero-delay-4 { animation-delay: 320ms; }
+    .hero-delay-1 {
+      animation-delay: 80ms;
+    }
+
+    .hero-delay-2 {
+      animation-delay: 160ms;
+    }
+
+    .hero-delay-3 {
+      animation-delay: 240ms;
+    }
+
+    .hero-delay-4 {
+      animation-delay: 320ms;
+    }
 
     .product-card {
       opacity: 0;
@@ -121,6 +134,7 @@
         opacity: 0;
         transform: translate(-50%, 10px);
       }
+
       to {
         opacity: 1;
         transform: translate(-50%, 0);
@@ -136,6 +150,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+
       .hero-reveal,
       .product-card,
       #toast.flex {
@@ -307,7 +322,8 @@
             class="hero-reveal hero-delay-1 heading-tight text-[#111111] text-[34px] sm:text-[46px] xl:text-[56px] font-medium leading-[1.05] tracking-[-0.03em] max-w-xl">
             Architectural Form, Quietly Tailored.
           </h1>
-          <p id="hero-subcopy" class="hero-reveal hero-delay-2 text-[#666666] text-[15px] md:text-[16px] mt-4 max-w-md leading-relaxed">
+          <p id="hero-subcopy"
+            class="hero-reveal hero-delay-2 text-[#666666] text-[15px] md:text-[16px] mt-4 max-w-md leading-relaxed">
             Precision-cut outerwear and fine-gauge knitwear crafted from natural fibers.
           </p>
 
@@ -315,7 +331,8 @@
             <button id="hero-shop-btn" type="button"
               class="h-12 px-8 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium tracking-wider uppercase rounded-[2px] inline-flex items-center gap-2.5 editorial-transition group">
               <span id="hero-cta-text">Shop Collection</span>
-              <i data-lucide="arrow-right" class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" stroke-width="1.6"></i>
+              <i data-lucide="arrow-right" class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                stroke-width="1.6"></i>
             </button>
             <button type="button" data-nav-cat="New Arrivals"
               class="h-12 px-5 border border-[#E5E5E5] hover:border-[#111111] bg-white text-[#111111] text-[13px] font-medium tracking-wide uppercase rounded-[2px] inline-flex items-center gap-2 editorial-transition">
@@ -323,7 +340,8 @@
             </button>
           </div>
 
-          <div class="hero-reveal hero-delay-4 mt-10 pt-6 border-t border-[#E5E5E5] w-full grid grid-cols-3 gap-4 text-[12px]">
+          <div
+            class="hero-reveal hero-delay-4 mt-10 pt-6 border-t border-[#E5E5E5] w-full grid grid-cols-3 gap-4 text-[12px]">
             <div>
               <span class="block font-semibold text-[#111111]">Natural Fibers</span>
               <span class="text-[#666666]">Wool, Silk &amp; Cashmere</span>
