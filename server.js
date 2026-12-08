@@ -291,17 +291,9 @@ function ensureStorage() {
   if (!fs.existsSync(DB_FILE)) {
     const initialData = {
       settings: SEED_SETTINGS,
-      products: SEED_PRODUCTS,
+      products: [],
       customers: [],
-      cart: [
-        {
-          key: 'ab-02-M-Oatmeal',
-          productId: 'ab-02',
-          size: 'M',
-          color: 'Oatmeal',
-          qty: 1,
-        },
-      ],
+      cart: [],
       orders: [],
       newsletter: [],
     };
