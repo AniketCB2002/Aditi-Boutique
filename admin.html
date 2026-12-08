@@ -357,55 +357,6 @@
           </div>
         </div>
 
-        <!-- Primary Photo Upload / URL -->
-        <div class="pt-2">
-          <div>
-            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-              <label for="pm-primaryImage" class="block text-[12px] font-medium">Primary Photo URL or Upload</label>
-              <span class="text-[11px] text-[#666666] tabular-nums">Recommended: 900 × 1200 px (3:4 portrait, min 600 ×
-                800 px)</span>
-            </div>
-            <div class="flex gap-2">
-              <input id="pm-primaryImage" type="text" required
-                class="flex-1 min-w-0 h-10 px-3 border border-[#E5E5E5] rounded-[2px] text-[13px]" />
-              <label
-                class="h-10 px-3 border border-[#E5E5E5] hover:border-[#111111] rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer text-[12px] font-medium bg-[#F7F7F7]">
-                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span>Upload</span>
-                <input type="file" accept="image/*" data-upload-target="pm-primaryImage" class="hidden" />
-              </label>
-            </div>
-            <div class="mt-2 flex items-start gap-3">
-              <img id="preview-pm-primaryImage" src="" alt="Primary preview"
-                class="w-24 aspect-[3/4] object-cover object-center bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] shrink-0" />
-              <div class="space-y-1.5 text-[11px] text-[#666666] leading-relaxed">
-                <p id="pm-img-dimensions" class="hidden font-medium tabular-nums"></p>
-                <p>
-                  <strong>Ideal Size:</strong> 900 × 1200 px (or 1200 × 1600 px)<br />
-                  <strong>Aspect Ratio:</strong> 3:4 Vertical Portrait<br />
-                  <strong>Minimum:</strong> 600 × 800 px · <strong>Format:</strong> JPG, PNG, WebP
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Extra Photos (+ Add Photo) -->
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <div>
-              <span class="block text-[12px] font-medium">Additional Primary Photos</span>
-              <span class="text-[11px] text-[#666666] tabular-nums">Recommended: 900 × 1200 px (3:4 portrait)</span>
-            </div>
-            <button id="pm-add-gallery-photo" type="button"
-              class="h-7 px-2.5 border border-[#E5E5E5] hover:border-[#111111] text-[11px] font-medium rounded-[2px] inline-flex items-center gap-1">
-              <i data-lucide="plus" class="w-3 h-3"></i>
-              <span>Add Photo</span>
-            </button>
-          </div>
-          <div id="pm-gallery-list" class="space-y-2"></div>
-        </div>
-
         <div>
           <span class="block text-[12px] font-medium mb-1.5">Available Sizes</span>
           <div id="pm-sizes" class="flex flex-wrap gap-2">
@@ -536,8 +487,7 @@
       }
 
       async function uploadImageFile(file, targetInputId) {
-        const isProductImage = targetInputId === 'pm-primaryImage';
-        const dataUrl = isProductImage ? await fileToProductDataUrl(file, 900, 1200) : await fileToDataUrl(file);
+        const dataUrl = await fileToDataUrl(file);
         const res = await fetch('/api/upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -611,10 +561,6 @@
         document.getElementById('pm-isNew').checked = p ? Boolean(p.isNew) : true;
         document.getElementById('pm-category').value = p ? p.category : 'Outerwear';
         document.getElementById('pm-gender').value = p ? p.gender : 'Women';
-        document.getElementById('pm-primaryImage').value = p ? p.primaryImage : '';
-        const dimEl = document.getElementById('pm-img-dimensions');
-        if (dimEl) dimEl.classList.add('hidden');
-        document.getElementById('preview-pm-primaryImage').src = p ? p.primaryImage : '';
         document.getElementById('pm-fabric').value = p ? (p.fabric || '') : '';
         document.getElementById('pm-description').value = p ? (p.description || '') : '';
 
@@ -627,7 +573,6 @@
           ? p.colors
           : [{ name: 'Obsidian', hex: '#111111' }];
         renderModalColors(colors);
-        renderModalGallery(p && Array.isArray(p.galleryImages) ? p.galleryImages : []);
 
         const modal = document.getElementById('product-modal');
         modal.classList.remove('hidden');
@@ -754,31 +699,6 @@
         lucide.createIcons();
       }
 
-      function renderModalGallery(images) {
-        const listEl = document.getElementById('pm-gallery-list');
-        if (!listEl) return;
-        listEl.innerHTML = images.map((url, idx) => `
-          <div class="pm-gallery-row flex flex-col gap-1.5 p-2 border border-[#E5E5E5] rounded-[2px] bg-[#F7F7F7]">
-            <label class="block text-[11px] font-medium text-[#111111]">Primary Photo URL or Upload</label>
-            <div class="flex items-center gap-2">
-              <img src="${url || ''}" alt="Primary Photo ${idx + 1}" class="pm-gallery-preview w-8 aspect-[3/4] object-cover bg-white border border-[#E5E5E5] rounded-[2px] shrink-0" />
-              <input type="text" value="${url || ''}" placeholder="Primary Photo URL or Upload" aria-label="Primary Photo URL or Upload ${idx + 1}"
-                class="pm-gallery-url flex-1 min-w-0 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px]" />
-              <label class="h-8 px-2.5 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1 cursor-pointer text-[11px] font-medium shrink-0">
-                <i data-lucide="upload" class="w-3 h-3"></i>
-                <span>Upload</span>
-                <input type="file" accept="image/*" class="pm-gallery-file hidden" />
-              </label>
-              <button type="button" data-remove-gallery-row="${idx}" aria-label="Remove photo"
-                class="w-8 h-8 flex items-center justify-center text-[#666666] hover:text-[#DC2626] rounded-[2px] shrink-0">
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-          </div>
-        `).join('');
-        lucide.createIcons();
-      }
-
       function renderHeroSlidesList(slides) {
         const container = document.getElementById('set-heroImages-list');
         if (!container) return;
@@ -801,12 +721,6 @@
 
       function readHeroSlidesList() {
         return Array.from(document.querySelectorAll('#set-heroImages-list .hero-slide-url'))
-          .map((input) => input.value.trim())
-          .filter(Boolean);
-      }
-
-      function readModalGallery() {
-        return Array.from(document.querySelectorAll('#pm-gallery-list .pm-gallery-url'))
           .map((input) => input.value.trim())
           .filter(Boolean);
       }
@@ -1080,12 +994,6 @@
           toast(`${files.length} lookbook slide(s) uploaded`);
         });
 
-        // Live URL preview updates
-        document.getElementById('pm-primaryImage')?.addEventListener('input', (e) => {
-          const prev = document.getElementById('preview-pm-primaryImage');
-          if (prev) prev.src = e.target.value;
-        });
-
         // Uploaded Photos Manager actions
         document.getElementById('uploads-grid').addEventListener('click', async (e) => {
           const copyBtn = e.target.closest('[data-copy-upload]');
@@ -1220,72 +1128,6 @@
           renderModalColors(current);
         });
 
-        document.getElementById('pm-add-gallery-photo').addEventListener('click', () => {
-          const current = Array.from(document.querySelectorAll('#pm-gallery-list .pm-gallery-url')).map((i) => i.value);
-          current.push('');
-          renderModalGallery(current);
-        });
-
-        document.getElementById('pm-gallery-list').addEventListener('input', (e) => {
-          if (e.target.classList.contains('pm-gallery-url')) {
-            const row = e.target.closest('.pm-gallery-row');
-            const img = row?.querySelector('.pm-gallery-preview');
-            if (img) img.src = e.target.value;
-          }
-        });
-
-        document.getElementById('pm-gallery-list').addEventListener('change', async (e) => {
-          if (e.target.classList.contains('pm-gallery-file') && e.target.files[0]) {
-            const row = e.target.closest('.pm-gallery-row');
-            const urlInput = row?.querySelector('.pm-gallery-url');
-            const img = row?.querySelector('.pm-gallery-preview');
-            const file = e.target.files[0];
-            const dataUrl = await fileToProductDataUrl(file, 900, 1200);
-            const res = await fetch('/api/upload', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ filename: file.name, dataUrl }),
-            });
-            const data = await res.json();
-            if (data.ok && urlInput) {
-              urlInput.value = data.url;
-              if (img) img.src = data.url;
-              toast('Photo fitted to 900 × 1200 px & uploaded');
-            }
-          }
-        });
-
-        // Live image dimension check on primary preview
-        const primaryPreviewImg = document.getElementById('preview-pm-primaryImage');
-        if (primaryPreviewImg) {
-          primaryPreviewImg.addEventListener('load', () => {
-            const dimEl = document.getElementById('pm-img-dimensions');
-            if (!dimEl || !primaryPreviewImg.naturalWidth) return;
-            const w = primaryPreviewImg.naturalWidth;
-            const h = primaryPreviewImg.naturalHeight;
-            const ratio = w / h;
-            const isGoodRatio = ratio >= 0.68 && ratio <= 0.82;
-            const isGoodRes = w >= 600 && h >= 800;
-            dimEl.classList.remove('hidden', 'text-[#16A34A]', 'text-[#D97706]');
-            if (isGoodRatio && isGoodRes) {
-              dimEl.textContent = `Detected: ${w} × ${h} px — 3:4 Perfect Fit`;
-              dimEl.classList.add('text-[#16A34A]');
-            } else {
-              dimEl.textContent = `Detected: ${w} × ${h} px — Recommended: 900 × 1200 px (3:4)`;
-              dimEl.classList.add('text-[#D97706]');
-            }
-          });
-        }
-
-        document.getElementById('pm-gallery-list').addEventListener('click', (e) => {
-          const rem = e.target.closest('[data-remove-gallery-row]');
-          if (!rem) return;
-          const idx = Number(rem.dataset.removeGalleryRow);
-          const current = Array.from(document.querySelectorAll('#pm-gallery-list .pm-gallery-url')).map((i) => i.value);
-          current.splice(idx, 1);
-          renderModalGallery(current);
-        });
-
         document.getElementById('pm-saleColor').addEventListener('input', (e) => {
           document.getElementById('pm-saleColorHex').textContent = e.target.value.toUpperCase();
         });
@@ -1295,7 +1137,13 @@
           const id = document.getElementById('pm-id').value;
           const sizes = Array.from(document.querySelectorAll('#pm-sizes input:checked')).map((c) => c.value);
           const colors = readModalColors();
-          const galleryImages = readModalGallery();
+          const existingProd = id ? products.find((item) => item.id === id) : null;
+          const firstColorImg = colors.find((c) => c.image)?.image || existingProd?.primaryImage || '';
+          const secondColorImg = colors.find((c) => Array.isArray(c.images) && c.images[1])?.images[1] || firstColorImg;
+          if (!firstColorImg) {
+            toast('Please add at least one color photo');
+            return;
+          }
           const basePrice = Number(document.getElementById('pm-price').value);
           const pct = Math.min(95, Math.max(0, Number(document.getElementById('pm-discountPercent').value || 0)));
           const finalPrice = pct > 0 ? Math.round(basePrice * (1 - pct / 100)) : basePrice;
@@ -1311,9 +1159,9 @@
             isNew: document.getElementById('pm-isNew').checked,
             category: document.getElementById('pm-category').value,
             gender: document.getElementById('pm-gender').value,
-            primaryImage: document.getElementById('pm-primaryImage').value,
-            secondaryImage: document.getElementById('pm-primaryImage').value,
-            galleryImages,
+            primaryImage: firstColorImg,
+            secondaryImage: secondColorImg,
+            galleryImages: [],
             sizes: sizes.length ? sizes : ['M'],
             colors: colors.length ? colors : [{ name: 'Obsidian', hex: '#111111' }],
             fabric: document.getElementById('pm-fabric').value,
