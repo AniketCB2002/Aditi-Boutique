@@ -469,8 +469,11 @@
         }
         selectedColorIdx = selectedColorIdx || 0;
         const selectedColor = product.colors[selectedColorIdx] || product.colors[0];
-        const activeCardPrimary = selectedColor.image || product.primaryImage;
-        const showColorTint = !selectedColor.image && selectedColorIdx > 0;
+        const cardPhotos = getProductColorPhotos(product, selectedColorIdx);
+        const cardImgIdx = state.cardImageIdxByProduct[product.id] || 0;
+        const activeCardPrimary = cardPhotos[((cardImgIdx % cardPhotos.length) + cardPhotos.length) % cardPhotos.length] || product.primaryImage;
+        const hasColorPhotos = Boolean(selectedColor.image || (Array.isArray(selectedColor.images) && selectedColor.images.some(Boolean)));
+        const showColorTint = !hasColorPhotos && selectedColorIdx > 0;
         const isOnSale = Boolean(product.originalPrice && product.originalPrice > product.price);
         const discountPct = isOnSale
           ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -535,6 +538,16 @@
               <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 px-1.5 py-1 bg-white/90 backdrop-blur-sm border border-[#E5E5E5] rounded-full pointer-events-none">
                 ${product.colors.map((c, cIdx) => `<span class="rounded-full transition-all duration-200 ${selectedColorIdx === cIdx ? 'w-2.5 h-2.5 ring-1 ring-[#111111] ring-offset-1' : 'w-1.5 h-1.5 opacity-55'}" style="background-color: ${c.hex};"></span>`).join('')}
               </div>
+              ${cardPhotos.length > 1 ? `
+                <button type="button" data-card-prev="${product.id}" aria-label="Previous photo"
+                  class="opacity-0 group-hover:opacity-100 absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full flex items-center justify-center text-[#111111] editorial-transition">
+                  <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-card-next="${product.id}" aria-label="Next photo"
+                  class="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full flex items-center justify-center text-[#111111] editorial-transition">
+                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : ''}
               <div class="quick-add-bar absolute inset-x-2.5 bottom-2.5 bg-white/95 backdrop-blur-md border border-[#E5E5E5] rounded-[2px] p-1.5">
                 <div class="flex items-center justify-between gap-1">
                   <span class="hidden xl:inline text-[10px] uppercase tracking-wider text-[#666666] pl-1.5 font-medium">Quick Add</span>
@@ -854,11 +867,13 @@
   }
 
   function getProductColorPhotos(product, colorIdx) {
-    const chosenColor = product.colors[colorIdx] || product.colors[0];
+    const chosenColor = product.colors[colorIdx] || product.colors[0] || {};
+    const colorImgs = Array.isArray(chosenColor.images) ? chosenColor.images.filter(Boolean) : [];
+    if (colorImgs.length > 0) return colorImgs;
     const primary = chosenColor.image || product.primaryImage;
     const secondary = chosenColor.secondaryImage || (chosenColor.image ? chosenColor.image : product.secondaryImage);
     const extras = Array.isArray(product.galleryImages) ? product.galleryImages.filter(Boolean) : [];
-    return [primary, secondary, ...extras];
+    return [primary, secondary, ...extras].filter(Boolean);
   }
 
   function renderQuickView() {
@@ -885,8 +900,9 @@
     qvImgEl.src = activePhoto;
     qvImgEl.alt = `${product.title} — ${chosenColor.name}`;
     const qvTint = document.getElementById('qv-color-tint');
+    const hasColorPhotos = Boolean(chosenColor.image || (Array.isArray(chosenColor.images) && chosenColor.images.some(Boolean)));
     if (qvTint) {
-      if (!chosenColor.image && colorIdx > 0) {
+      if (!hasColorPhotos && colorIdx > 0) {
         qvTint.style.backgroundColor = chosenColor.hex;
         qvTint.style.opacity = '0.34';
         qvTint.classList.remove('hidden');
