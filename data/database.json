@@ -1,0 +1,541 @@
+{
+  "products": [
+    {
+      "id": "ab-mxdnklxj",
+      "sku": "AB-TLR-002",
+      "title": "Structured Merino Blazer",
+      "category": "Tailoring",
+      "gender": "Men",
+      "isNew": true,
+      "price": 9000,
+      "originalPrice": null,
+      "stock": 15,
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "colors": [
+        {
+          "name": "Obsidian",
+          "hex": "#111111"
+        }
+      ],
+      "fabric": "",
+      "description": "",
+      "primaryImage": "/uploads/blazer-1796671076318.jpg",
+      "secondaryImage": "/uploads/blazer-1796671076318.jpg",
+      "saleLabel": null,
+      "saleColor": "#dc2626",
+      "galleryImages": []
+    },
+    {
+      "id": "ab-mxdlwqfe",
+      "sku": "AB-OUT-001",
+      "title": "Double-Breasted Wool Trench Coat",
+      "category": "Outerwear",
+      "gender": "Women",
+      "isNew": true,
+      "price": 600,
+      "originalPrice": null,
+      "stock": 20,
+      "sizes": [
+        "S",
+        "M",
+        "L"
+      ],
+      "colors": [
+        {
+          "name": "Crisp White",
+          "hex": "#FFFFFF"
+        }
+      ],
+      "fabric": "",
+      "description": "",
+      "primaryImage": "/uploads/Frame-18-1796670440467.jpg",
+      "secondaryImage": "/uploads/Frame-18-1796670440467.jpg",
+      "saleLabel": null,
+      "saleColor": "#1fffd2",
+      "galleryImages": []
+    }
+  ],
+  "customers": [
+    {
+      "customerId": "CL-66412",
+      "fullName": "Aniket Chakraborty",
+      "email": "aniketpom8982@gmail.com",
+      "phone": "+918910574796",
+      "address": "Banasberia dhopaght",
+      "passwordHash": "6ee1b652df3eb0ca84dec6a5f414f6f6:fdaf7f4a120ef7c646716ca70d84c83d400ea3318caf00c7d4081651d40158ac266d99dbaab489fc166ea9ecb8f5b7b7e68a98e5dec81f889250dd3094891bfd",
+      "createdAt": "2026-12-06T12:04:44.602Z",
+      "lastLoginAt": "2026-12-08T15:10:12.398Z"
+    }
+  ],
+  "cart": [],
+  "orders": [
+    {
+      "orderId": "AB-694242",
+      "createdAt": "2026-12-06T12:04:59.136Z",
+      "customerEmail": null,
+      "currency": "USD",
+      "subtotalUSD": 240,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-02",
+          "title": "Relaxed Cashmere Crewneck Knit",
+          "size": "M",
+          "color": "Oatmeal",
+          "qty": 1,
+          "unitPriceUSD": 240
+        }
+      ]
+    },
+    {
+      "orderId": "AB-793943",
+      "createdAt": "2026-12-06T16:17:50.615Z",
+      "customerEmail": null,
+      "currency": "USD",
+      "subtotalUSD": 435,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-05",
+          "title": "Heavyweight Organic Cotton Overshirt",
+          "size": "L",
+          "color": "Olive",
+          "qty": 1,
+          "unitPriceUSD": 175
+        },
+        {
+          "productId": "ab-06",
+          "title": "Silk-Blend Bias Slip Dress",
+          "size": "M",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 260
+        }
+      ]
+    },
+    {
+      "orderId": "AB-445636",
+      "createdAt": "2026-12-06T16:23:26.443Z",
+      "customerEmail": null,
+      "currency": "USD",
+      "subtotalUSD": 240,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-02",
+          "title": "Relaxed Cashmere Crewneck Knit",
+          "size": "M",
+          "color": "Oatmeal",
+          "qty": 1,
+          "unitPriceUSD": 240
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:23:26.600Z"
+    },
+    {
+      "orderId": "AB-155990",
+      "createdAt": "2026-12-06T16:24:11.562Z",
+      "customerEmail": null,
+      "currency": "USD",
+      "subtotalUSD": 815,
+      "status": "Cancelled",
+      "items": [
+        {
+          "productId": "ab-05",
+          "title": "Heavyweight Organic Cotton Overshirt",
+          "size": "M",
+          "color": "Olive",
+          "qty": 1,
+          "unitPriceUSD": 175
+        },
+        {
+          "productId": "ab-06",
+          "title": "Silk-Blend Bias Slip Dress",
+          "size": "M",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 260
+        },
+        {
+          "productId": "ab-07",
+          "title": "Fine-Gauge Mock Neck Tee",
+          "size": "M",
+          "color": "White",
+          "qty": 1,
+          "unitPriceUSD": 85
+        },
+        {
+          "productId": "ab-08",
+          "title": "Sculpted Leather Crossbody Bag",
+          "size": "M",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 295
+        }
+      ]
+    },
+    {
+      "orderId": "AB-348754",
+      "createdAt": "2026-12-06T16:24:59.337Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "currency": "USD",
+      "subtotalUSD": 100,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-01",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "M",
+          "color": "Camel",
+          "qty": 1,
+          "unitPriceUSD": 100
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:25:45.532Z"
+    },
+    {
+      "orderId": "AB-648292",
+      "createdAt": "2026-12-06T16:26:22.714Z",
+      "customerEmail": null,
+      "currency": "USD",
+      "subtotalUSD": 420,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-09",
+          "title": "Cropped Bouclé Wool Jacket",
+          "size": "L",
+          "color": "Ivory",
+          "qty": 1,
+          "unitPriceUSD": 225
+        },
+        {
+          "productId": "ab-10",
+          "title": "Selvedge Straight Denim",
+          "size": "M",
+          "color": "Indigo",
+          "qty": 1,
+          "unitPriceUSD": 195
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:26:43.181Z"
+    },
+    {
+      "orderId": "AB-590125",
+      "createdAt": "2026-12-06T16:27:15.416Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "currency": "USD",
+      "subtotalUSD": 280,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-04",
+          "title": "Pleated Wide-Leg Wool Trouser",
+          "size": "XS",
+          "color": "Espresso",
+          "qty": 1,
+          "unitPriceUSD": 165
+        },
+        {
+          "productId": "ab-12",
+          "title": "Poplin Relaxed Studio Shirt",
+          "size": "M",
+          "color": "Crisp White",
+          "qty": 1,
+          "unitPriceUSD": 115
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:27:34.261Z"
+    },
+    {
+      "orderId": "AB-805165",
+      "createdAt": "2026-12-06T16:34:41.295Z",
+      "customerEmail": null,
+      "currency": "USD",
+      "subtotalUSD": 240,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-02",
+          "title": "Relaxed Cashmere Crewneck Knit",
+          "size": "M",
+          "color": "Oatmeal",
+          "qty": 1,
+          "unitPriceUSD": 240
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:34:41.497Z"
+    },
+    {
+      "orderId": "AB-736132",
+      "createdAt": "2026-12-06T16:35:25.246Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "currency": "USD",
+      "subtotalUSD": 340,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-01",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "XS",
+          "color": "Camel",
+          "qty": 1,
+          "unitPriceUSD": 100
+        },
+        {
+          "productId": "ab-02",
+          "title": "Relaxed Cashmere Crewneck Knit",
+          "size": "L",
+          "color": "Oatmeal",
+          "qty": 1,
+          "unitPriceUSD": 240
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:35:41.354Z"
+    },
+    {
+      "orderId": "AB-797664",
+      "createdAt": "2026-12-06T16:40:31.507Z",
+      "customerEmail": null,
+      "customerPhone": "+919876543210",
+      "customerName": "Aditi Sharma",
+      "currency": "USD",
+      "subtotalUSD": 240,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-02",
+          "title": "Relaxed Cashmere Crewneck Knit",
+          "size": "M",
+          "color": "Oatmeal",
+          "qty": 1,
+          "unitPriceUSD": 240
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:43:01.975Z"
+    },
+    {
+      "orderId": "AB-224393",
+      "createdAt": "2026-12-06T16:44:32.347Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "USD",
+      "subtotalUSD": 115,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-12",
+          "title": "Poplin Relaxed Studio Shirt",
+          "size": "M",
+          "color": "Crisp White",
+          "qty": 1,
+          "unitPriceUSD": 115
+        }
+      ],
+      "confirmedAt": "2026-12-06T16:49:22.510Z"
+    },
+    {
+      "orderId": "AB-247088",
+      "createdAt": "2026-12-06T16:53:23.893Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "USD",
+      "subtotalUSD": 225,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-09",
+          "title": "Cropped Bouclé Wool Jacket",
+          "size": "S",
+          "color": "Ivory",
+          "qty": 1,
+          "unitPriceUSD": 225
+        }
+      ],
+      "confirmedAt": "2026-12-06T17:05:52.763Z"
+    },
+    {
+      "orderId": "AB-756898",
+      "createdAt": "2026-12-06T17:19:28.836Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "USD",
+      "subtotalUSD": 250,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-01",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "S",
+          "color": "Camel",
+          "qty": 1,
+          "unitPriceUSD": 100
+        },
+        {
+          "productId": "ab-mxc3pfhh",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "S",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 150
+        }
+      ],
+      "confirmedAt": "2026-12-06T17:20:03.947Z"
+    },
+    {
+      "orderId": "AB-604987",
+      "createdAt": "2026-12-06T17:28:03.249Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "USD",
+      "subtotalUSD": 4290,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-04",
+          "title": "Pleated Wide-Leg Wool Trouser",
+          "size": "XS",
+          "color": "Espresso",
+          "qty": 26,
+          "unitPriceUSD": 165
+        }
+      ],
+      "confirmedAt": "2026-12-06T17:28:38.810Z"
+    },
+    {
+      "orderId": "AB-721678",
+      "createdAt": "2026-12-06T17:42:00.210Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "USD",
+      "subtotalUSD": 150,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-mxc3pfhh",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "M",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 150
+        }
+      ],
+      "confirmedAt": "2026-12-06T17:44:22.368Z"
+    },
+    {
+      "orderId": "AB-467594",
+      "createdAt": "2026-12-06T17:46:53.763Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "USD",
+      "subtotalUSD": 345,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-06",
+          "title": "Silk-Blend Bias Slip Dress",
+          "size": "M",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 260
+        },
+        {
+          "productId": "ab-07",
+          "title": "Fine-Gauge Mock Neck Tee",
+          "size": "M",
+          "color": "White",
+          "qty": 1,
+          "unitPriceUSD": 85
+        }
+      ],
+      "confirmedAt": "2026-12-06T17:49:28.031Z"
+    },
+    {
+      "orderId": "AB-782394",
+      "createdAt": "2026-12-06T19:13:59.287Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "INR",
+      "subtotalUSD": 420,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-01",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "L",
+          "color": "Terracotta",
+          "qty": 1,
+          "unitPriceUSD": 100
+        },
+        {
+          "productId": "ab-03",
+          "title": "Structured Merino Blazer",
+          "size": "S",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 320
+        }
+      ],
+      "confirmedAt": "2026-12-06T19:14:05.081Z"
+    },
+    {
+      "orderId": "AB-703258",
+      "createdAt": "2026-12-07T19:29:59.456Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "INR",
+      "subtotalUSD": 9000,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-mxdnklxj",
+          "title": "Structured Merino Blazer",
+          "size": "M",
+          "color": "Obsidian",
+          "qty": 1,
+          "unitPriceUSD": 9000
+        }
+      ],
+      "confirmedAt": "2026-12-07T19:30:13.631Z"
+    }
+  ],
+  "newsletter": [],
+  "settings": {
+    "brandName": "Aditi Boutique",
+    "logoUrl": "Assets/Brand Logo.png",
+    "heroEyebrow": "Autumn / Winter 2026",
+    "heroHeadline": "Architectural Form, Quietly Tailored.",
+    "heroSubcopy": "Precision-cut outerwear and fine-gauge knitwear crafted from natural fibers.",
+    "heroCtaText": "Shop Collection",
+    "heroImage": "/uploads/Confident-Coder-at-a-Tech-Workstation-1796743823915.png",
+    "freeShippingThresholdUSD": 100,
+    "defaultCurrency": "INR",
+    "adminWhatsApp": "8420755207",
+    "footerCopyright": "© 2026 Aditi Boutique. All rights reserved. By Aniket Chakraborty",
+    "newsletterCopy": "Early access to seasonal drops, private viewings, and editorial notes.",
+    "storewideDiscountPercent": 10,
+    "saleBadgeText": "Sale",
+    "saleBadgeColor": "#dc2626",
+    "promoBannerText": "ABABABABAB",
+    "heroImages": [
+      "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1800&q=85",
+      "https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=1800&q=85",
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1800&q=85"
+    ],
+    "heroSwipeMs": 3000
+  }
+}

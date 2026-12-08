@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aditi Boutique — Studio Admin CMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #FFFFFF;
+      color: #111111;
+      font-size: 14px;
+    }
+
+    .heading-tight {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    *:focus-visible {
+      outline: 2px solid #000000;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col bg-white text-[#111111]">
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E5E5]">
+    <div class="max-w-[1440px] mx-auto h-full px-6 lg:px-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <img src="Assets/Brand Logo.png" alt="Aditi Boutique" class="h-24">
+        <span
+          class="text-[11px] uppercase tracking-wider px-2 py-0.5 bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] text-[#666666]">Studio
+          CMS</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/" target="_blank" rel="noopener"
+          class="h-10 px-4 border border-[#E5E5E5] hover:border-[#111111] text-[13px] font-medium rounded-[2px] inline-flex items-center gap-2">
+          <i data-lucide="external-link" class="w-4 h-4" stroke-width="1.6"></i>
+          <span>View Live Store</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tabs Navigation -->
+  <div class="border-b border-[#E5E5E5] bg-[#F7F7F7]">
+    <div class="max-w-[1440px] mx-auto px-6 lg:px-16 flex items-center gap-2 overflow-x-auto py-3">
+      <button type="button" data-tab="products"
+        class="admin-tab h-9 px-4 text-[13px] font-medium rounded-[2px] bg-[#000000] text-white border border-[#000000]">Products
+        &amp; Photos</button>
+      <button type="button" data-tab="settings"
+        class="admin-tab h-9 px-4 text-[13px] font-medium rounded-[2px] bg-white text-[#666666] border border-[#E5E5E5] hover:text-[#111111]">Website
+        &amp; Hero</button>
+      <button type="button" data-tab="clients"
+        class="admin-tab h-9 px-4 text-[13px] font-medium rounded-[2px] bg-white text-[#666666] border border-[#E5E5E5] hover:text-[#111111]">Clients
+        &amp; Excel</button>
+      <button type="button" data-tab="orders"
+        class="admin-tab h-9 px-4 text-[13px] font-medium rounded-[2px] bg-white text-[#666666] border border-[#E5E5E5] hover:text-[#111111]">Orders</button>
+      <button type="button" data-tab="uploads"
+        class="admin-tab h-9 px-4 text-[13px] font-medium rounded-[2px] bg-white text-[#666666] border border-[#E5E5E5] hover:text-[#111111]">Uploaded
+        Photos</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-6 lg:px-16 py-8">
+
+    <!-- TAB 1: PRODUCTS -->
+    <section id="tab-products" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="heading-tight text-[22px] font-semibold">Products, Photos &amp; Pricing</h1>
+          <p class="text-[13px] text-[#666666] mt-0.5">Upload new product images, adjust prices, or add new garments to
+            the storefront.</p>
+        </div>
+        <button id="add-product-btn" type="button"
+          class="h-11 px-5 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px] inline-flex items-center gap-2 self-start">
+          <i data-lucide="plus" class="w-4 h-4" stroke-width="1.8"></i>
+          <span>Add Product</span>
+        </button>
+      </div>
+
+      <div id="admin-products-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- TAB 2: WEBSITE & HERO SETTINGS -->
+    <section id="tab-settings" class="hidden max-w-3xl space-y-6">
+      <div>
+        <h1 class="heading-tight text-[22px] font-semibold">Website &amp; Hero Customization</h1>
+        <p class="text-[13px] text-[#666666] mt-0.5">Customize your brand name, logo, hero banner, shipping threshold,
+          and footer copy.</p>
+      </div>
+
+      <form id="settings-form" class="space-y-6 border border-[#E5E5E5] rounded-[2px] p-6 bg-white">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="set-brandName" class="block text-[12px] font-medium mb-1">Brand Name</label>
+            <input id="set-brandName" type="text"
+              class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+          </div>
+          <div>
+            <label for="set-freeShipping" class="block text-[12px] font-medium mb-1">Free Shipping Threshold (INR
+              ₹)</label>
+            <input id="set-freeShipping" type="number" min="0"
+              class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] tabular-nums" />
+          </div>
+        </div>
+
+        <div>
+          <label for="set-logoUrl" class="block text-[12px] font-medium mb-1">Brand Logo URL (or Upload)</label>
+          <div class="flex gap-2">
+            <input id="set-logoUrl" type="text"
+              class="flex-1 h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+            <label
+              class="h-11 px-4 border border-[#E5E5E5] hover:border-[#111111] rounded-[2px] inline-flex items-center gap-2 cursor-pointer text-[13px] font-medium bg-[#F7F7F7]">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Upload</span>
+              <input type="file" accept="image/*" data-upload-target="set-logoUrl" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <hr class="border-[#E5E5E5]" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="set-heroEyebrow" class="block text-[12px] font-medium mb-1">Hero Eyebrow</label>
+            <input id="set-heroEyebrow" type="text"
+              class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+          </div>
+          <div>
+            <label for="set-heroCtaText" class="block text-[12px] font-medium mb-1">Hero CTA Button Text</label>
+            <input id="set-heroCtaText" type="text"
+              class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+          </div>
+        </div>
+
+        <div>
+          <label for="set-heroHeadline" class="block text-[12px] font-medium mb-1">Hero Headline</label>
+          <input id="set-heroHeadline" type="text"
+            class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+        </div>
+
+        <div>
+          <label for="set-heroSubcopy" class="block text-[12px] font-medium mb-1">Hero Subcopy</label>
+          <input id="set-heroSubcopy" type="text"
+            class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+        </div>
+
+        <div class="p-4 border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-[13px] font-semibold text-[#111111]">Lookbook Auto-Swipe Gallery</h3>
+              <p class="text-[11px] text-[#666666]">Add multiple photos to swipe automatically in the hero Lookbook frame.</p>
+              <p class="text-[11px] font-medium text-[#111111] mt-1">
+                Recommended Photo Size: <span class="tabular-nums">960 × 1200 px</span> (or <span class="tabular-nums">1200 × 1500 px</span>) · <span class="tabular-nums">4:5</span> Portrait Ratio (Min: <span class="tabular-nums">480 × 600 px</span>)
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="h-9 px-3 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer text-[12px] font-medium">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Upload Slide(s)</span>
+                <input id="set-heroImages-upload" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+              <button id="add-hero-slide-btn" type="button"
+                class="h-9 px-3 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] text-[12px] font-medium">
+                + Add URL
+              </button>
+            </div>
+          </div>
+
+          <div id="set-heroImages-list" class="space-y-2"></div>
+
+          <div class="pt-2 border-t border-[#E5E5E5] flex items-center justify-between gap-4">
+            <label for="set-heroSwipeMs" class="text-[12px] font-medium text-[#111111]">
+              Swipe Interval (ms) <span class="text-[#666666] font-normal">— 5000 ms = 5 seconds</span>
+            </label>
+            <input id="set-heroSwipeMs" type="number" min="500" step="100" value="5000"
+              class="w-28 h-9 px-2.5 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px] tabular-nums" />
+          </div>
+        </div>
+
+        <hr class="border-[#E5E5E5]" />
+
+        <div>
+          <label for="set-adminWhatsApp" class="block text-[12px] font-medium mb-1">Admin WhatsApp Number (with country
+            code, e.g. 919876543210)</label>
+          <input id="set-adminWhatsApp" type="tel" placeholder="919876543210"
+            class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] tabular-nums" />
+        </div>
+        <div>
+          <label for="set-newsletterCopy" class="block text-[12px] font-medium mb-1">Footer Newsletter Copy</label>
+          <input id="set-newsletterCopy" type="text"
+            class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+        </div>
+        <div>
+          <label for="set-footerCopyright" class="block text-[12px] font-medium mb-1">Footer Copyright</label>
+          <input id="set-footerCopyright" type="text"
+            class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]" />
+        </div>
+
+        <button type="submit"
+          class="h-11 px-6 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium uppercase tracking-wider rounded-[2px]">
+          Save Website Settings
+        </button>
+      </form>
+    </section>
+
+    <!-- TAB 3: CLIENTS & EXCEL -->
+    <section id="tab-clients" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="heading-tight text-[22px] font-semibold">Registered Clients</h1>
+          <p class="text-[13px] text-[#666666] mt-0.5">Synced automatically to <code
+              class="bg-[#F7F7F7] px-1.5 py-0.5 rounded-[2px]">data/Aditi_Boutique_Clients.xlsx</code>.</p>
+        </div>
+        <a href="/api/customers/export" download="Aditi_Boutique_Clients.xlsx"
+          class="h-11 px-5 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px] inline-flex items-center gap-2 self-start">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4" stroke-width="1.6"></i>
+          <span>Download Excel (.xlsx)</span>
+        </a>
+      </div>
+      <div class="border border-[#E5E5E5] rounded-[2px] overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[13px]">
+          <thead class="bg-[#F7F7F7] border-b border-[#E5E5E5] text-[11px] uppercase tracking-wider text-[#666666]">
+            <tr>
+              <th class="py-3 px-4">ID</th>
+              <th class="py-3 px-4">Name</th>
+              <th class="py-3 px-4">Email</th>
+              <th class="py-3 px-4">Phone</th>
+              <th class="py-3 px-4">Address</th>
+              <th class="py-3 px-4">Last Login</th>
+            </tr>
+          </thead>
+          <tbody id="clients-table-body" class="divide-y divide-[#E5E5E5]"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: ORDERS -->
+    <section id="tab-orders" class="hidden space-y-6">
+      <div>
+        <h1 class="heading-tight text-[22px] font-semibold">Orders</h1>
+        <p class="text-[13px] text-[#666666] mt-0.5">Completed checkout orders stored in the backend database.</p>
+      </div>
+      <div id="orders-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 5: UPLOADED PHOTOS (MEDIA LIBRARY) -->
+    <section id="tab-uploads" class="hidden space-y-6">
+      <div>
+        <h1 class="heading-tight text-[22px] font-semibold">Uploaded Photos</h1>
+        <p class="text-[13px] text-[#666666] mt-0.5">Manage and delete previously uploaded images from <code
+            class="bg-[#F7F7F7] px-1.5 py-0.5 rounded-[2px]">uploads/</code>.</p>
+      </div>
+      <div id="uploads-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- Edit / Add Product Modal -->
+  <div id="product-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
+    <div class="w-full max-w-2xl bg-white border border-[#E5E5E5] rounded-[2px] p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-5">
+        <h2 id="pm-heading" class="heading-tight text-[18px] font-semibold">Edit Product</h2>
+        <button id="pm-close" type="button" aria-label="Close modal"
+          class="w-10 h-10 -mr-2 flex items-center justify-center hover:bg-[#F7F7F7] rounded-[2px]">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="product-form" class="space-y-4">
+        <input id="pm-id" type="hidden" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label for="pm-title" class="block text-[12px] font-medium mb-1">Product Title</label>
+            <input id="pm-title" type="text" required class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px]" />
+          </div>
+          <div>
+            <label for="pm-sku" class="block text-[12px] font-medium mb-1">SKU</label>
+            <input id="pm-sku" type="text" class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label id="pm-price-label" for="pm-price" class="block text-[12px] font-medium mb-1">Price (INR ₹)</label>
+            <input id="pm-price" type="number" required min="1"
+              class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] tabular-nums" />
+          </div>
+          <div>
+            <label for="pm-stock" class="block text-[12px] font-medium mb-1">Stock Qty</label>
+            <input id="pm-stock" type="number" min="0"
+              class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] tabular-nums" />
+          </div>
+          <div class="flex items-end pb-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-[13px] font-medium">
+              <input id="pm-isNew" type="checkbox" class="w-4 h-4 accent-black" />
+              <span>Mark as New</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Per-Product Sale & Discount Customization -->
+        <div class="p-3 bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="pm-discountPercent" class="block text-[12px] font-medium mb-1">Discount (%)</label>
+            <input id="pm-discountPercent" type="number" min="0" max="95" placeholder="0"
+              class="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px] tabular-nums" />
+          </div>
+          <div>
+            <label for="pm-saleLabel" class="block text-[12px] font-medium mb-1">Sale Badge Label</label>
+            <input id="pm-saleLabel" type="text" placeholder="Sale (or Archive Sale)"
+              class="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px]" />
+          </div>
+          <div>
+            <label for="pm-saleColor" class="block text-[12px] font-medium mb-1">Sale Badge Color</label>
+            <div class="flex items-center gap-2">
+              <input id="pm-saleColor" type="color" value="#DC2626"
+                class="w-10 h-10 p-0.5 border border-[#E5E5E5] bg-white rounded-[2px] cursor-pointer shrink-0" />
+              <span id="pm-saleColorHex" class="text-[12px] font-mono uppercase text-[#666666]">#DC2626</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="pm-category" class="block text-[12px] font-medium mb-1">Category</label>
+            <select id="pm-category" class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] bg-white">
+              <option>Outerwear</option>
+              <option>Knitwear</option>
+              <option>Tailoring</option>
+              <option>Accessories</option>
+              <option>Collections</option>
+            </select>
+          </div>
+          <div>
+            <label for="pm-gender" class="block text-[12px] font-medium mb-1">Gender</label>
+            <select id="pm-gender" class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] bg-white">
+              <option>Women</option>
+              <option>Men</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Primary Photo Upload / URL -->
+        <div class="pt-2">
+          <div>
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+              <label for="pm-primaryImage" class="block text-[12px] font-medium">Primary Photo URL or Upload</label>
+              <span class="text-[11px] text-[#666666] tabular-nums">Recommended: 900 × 1200 px (3:4 portrait, min 600 ×
+                800 px)</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="pm-primaryImage" type="text" required
+                class="flex-1 min-w-0 h-10 px-3 border border-[#E5E5E5] rounded-[2px] text-[13px]" />
+              <label
+                class="h-10 px-3 border border-[#E5E5E5] hover:border-[#111111] rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer text-[12px] font-medium bg-[#F7F7F7]">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Upload</span>
+                <input type="file" accept="image/*" data-upload-target="pm-primaryImage" class="hidden" />
+              </label>
+            </div>
+            <div class="mt-2 flex items-start gap-3">
+              <img id="preview-pm-primaryImage" src="" alt="Primary preview"
+                class="w-24 aspect-[3/4] object-cover object-center bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] shrink-0" />
+              <div class="space-y-1.5 text-[11px] text-[#666666] leading-relaxed">
+                <p id="pm-img-dimensions" class="hidden font-medium tabular-nums"></p>
+                <p>
+                  <strong>Ideal Size:</strong> 900 × 1200 px (or 1200 × 1600 px)<br />
+                  <strong>Aspect Ratio:</strong> 3:4 Vertical Portrait<br />
+                  <strong>Minimum:</strong> 600 × 800 px · <strong>Format:</strong> JPG, PNG, WebP
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extra Photos (+ Add Photo) -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <div>
+              <span class="block text-[12px] font-medium">Additional Primary Photos</span>
+              <span class="text-[11px] text-[#666666] tabular-nums">Recommended: 900 × 1200 px (3:4 portrait)</span>
+            </div>
+            <button id="pm-add-gallery-photo" type="button"
+              class="h-7 px-2.5 border border-[#E5E5E5] hover:border-[#111111] text-[11px] font-medium rounded-[2px] inline-flex items-center gap-1">
+              <i data-lucide="plus" class="w-3 h-3"></i>
+              <span>Add Photo</span>
+            </button>
+          </div>
+          <div id="pm-gallery-list" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <span class="block text-[12px] font-medium mb-1.5">Available Sizes</span>
+          <div id="pm-sizes" class="flex flex-wrap gap-2">
+            <label
+              class="inline-flex items-center gap-1.5 px-3 h-9 border border-[#E5E5E5] rounded-[2px] cursor-pointer"><input
+                type="checkbox" value="XS" class="accent-black" /> XS</label>
+            <label
+              class="inline-flex items-center gap-1.5 px-3 h-9 border border-[#E5E5E5] rounded-[2px] cursor-pointer"><input
+                type="checkbox" value="S" class="accent-black" /> S</label>
+            <label
+              class="inline-flex items-center gap-1.5 px-3 h-9 border border-[#E5E5E5] rounded-[2px] cursor-pointer"><input
+                type="checkbox" value="M" class="accent-black" /> M</label>
+            <label
+              class="inline-flex items-center gap-1.5 px-3 h-9 border border-[#E5E5E5] rounded-[2px] cursor-pointer"><input
+                type="checkbox" value="L" class="accent-black" /> L</label>
+            <label
+              class="inline-flex items-center gap-1.5 px-3 h-9 border border-[#E5E5E5] rounded-[2px] cursor-pointer"><input
+                type="checkbox" value="XL" class="accent-black" /> XL</label>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <div>
+              <span class="block text-[12px] font-medium">Color Choices (Auto-generates Color Name from Hex)</span>
+              <span class="text-[11px] text-[#666666] tabular-nums">Color photo size: 900 × 1200 px (3:4
+                portrait)</span>
+            </div>
+            <button id="pm-add-color" type="button"
+              class="h-7 px-2.5 border border-[#E5E5E5] hover:border-[#111111] text-[11px] font-medium rounded-[2px] inline-flex items-center gap-1">
+              <i data-lucide="plus" class="w-3 h-3"></i>
+              <span>Add Color</span>
+            </button>
+          </div>
+          <div id="pm-colors-list" class="grid grid-cols-1 gap-2"></div>
+        </div>
+
+        <div>
+          <label for="pm-fabric" class="block text-[12px] font-medium mb-1">Fabric &amp; Care</label>
+          <input id="pm-fabric" type="text" class="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px]" />
+        </div>
+        <div>
+          <label for="pm-description" class="block text-[12px] font-medium mb-1">Description</label>
+          <textarea id="pm-description" rows="2" class="w-full p-3 border border-[#E5E5E5] rounded-[2px]"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button id="pm-cancel" type="button"
+            class="h-11 px-5 border border-[#E5E5E5] rounded-[2px] text-[13px] font-medium">Cancel</button>
+          <button type="submit"
+            class="h-11 px-6 bg-[#000000] hover:bg-[#262626] text-white rounded-[2px] text-[13px] font-medium uppercase tracking-wider">Save
+            Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="admin-toast"
+    class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 bg-[#111111] text-white text-[13px] font-medium rounded-[2px] items-center gap-2">
+    <i data-lucide="check" class="w-3.5 h-3.5 text-[#16A34A]"></i>
+    <span id="admin-toast-msg"></span>
+  </div>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      let products = [];
+      let settings = {};
+
+      function toast(msg) {
+        const el = document.getElementById('admin-toast');
+        document.getElementById('admin-toast-msg').textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        setTimeout(() => { el.classList.add('hidden'); el.classList.remove('flex'); }, 2500);
+      }
+
+      function fileToDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function fileToProductDataUrl(file, targetW = 900, targetH = 1200) {
+        const rawUrl = await fileToDataUrl(file);
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(rawUrl);
+              return;
+            }
+            ctx.fillStyle = '#F7F7F7';
+            ctx.fillRect(0, 0, targetW, targetH);
+
+            const srcRatio = img.width / img.height;
+            const targetRatio = targetW / targetH;
+            let drawW = targetW;
+            let drawH = targetH;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            // Fit entire garment inside 900x1200 (3:4) without cutting off edges
+            if (srcRatio > targetRatio) {
+              drawW = targetW;
+              drawH = targetW / srcRatio;
+              offsetY = (targetH - drawH) / 2;
+            } else {
+              drawH = targetH;
+              drawW = targetH * srcRatio;
+              offsetX = (targetW - drawW) / 2;
+            }
+            ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+            resolve(canvas.toDataURL('image/jpeg', 0.92));
+          };
+          img.onerror = () => resolve(rawUrl);
+          img.src = rawUrl;
+        });
+      }
+
+      async function uploadImageFile(file, targetInputId) {
+        const isProductImage = targetInputId === 'pm-primaryImage';
+        const dataUrl = isProductImage ? await fileToProductDataUrl(file, 900, 1200) : await fileToDataUrl(file);
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, dataUrl }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          const input = document.getElementById(targetInputId);
+          if (input) input.value = data.url;
+          const prev = document.getElementById(`preview-${targetInputId}`);
+          if (prev) prev.src = data.url;
+          toast(isProductImage ? 'Photo fitted to 900 × 1200 px & uploaded' : 'Photo uploaded');
+        }
+      }
+
+      function renderProducts() {
+        const grid = document.getElementById('admin-products-grid');
+        grid.innerHTML = products.map((p) => `
+          <div class="border border-[#E5E5E5] rounded-[2px] bg-white overflow-hidden flex flex-col">
+            <div class="bg-[#F7F7F7] border-b border-[#E5E5E5]">
+              <img src="${p.primaryImage}" alt="${p.title}" class="aspect-[3/4] w-full object-cover" />
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#666666]">
+                  <span>${p.gender} · ${p.category}</span>
+                  <span class="tabular-nums">Stock: ${p.stock ?? 0}</span>
+                </div>
+                <h3 class="text-[15px] font-medium text-[#111111] mt-1">${p.title}</h3>
+                <div class="flex items-baseline gap-2 mt-1 tabular-nums">
+                  <span class="text-[15px] font-semibold">₹${Number(p.price).toLocaleString('en-IN')}</span>
+                  ${p.originalPrice ? `<span class="text-[12px] text-[#666666] line-through">₹${Number(p.originalPrice).toLocaleString('en-IN')}</span>` : ''}
+                </div>
+                <div class="flex items-center flex-wrap gap-1.5 mt-2">
+                  ${(p.colors || []).map((c) => `
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#E5E5E5] rounded-[2px] text-[11px] text-[#666666]" title="${c.hex}">
+                      <span class="w-2.5 h-2.5 rounded-full border border-[#E5E5E5]" style="background-color: ${c.hex};"></span>
+                      <span>${c.name}</span>
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="flex gap-2 pt-2 border-t border-[#E5E5E5]">
+                <button type="button" data-edit="${p.id}" class="flex-1 h-9 border border-[#E5E5E5] hover:border-[#111111] text-[12px] font-medium rounded-[2px]">Edit Photo / Price / Colors</button>
+                <button type="button" data-del="${p.id}" aria-label="Delete ${p.title}" class="w-9 h-9 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] flex items-center justify-center rounded-[2px]">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons();
+      }
+
+      function openProductModal(p = null) {
+        document.getElementById('pm-heading').textContent = p ? 'Edit Product' : 'Add New Product';
+        document.getElementById('pm-id').value = p ? p.id : '';
+        document.getElementById('pm-title').value = p ? p.title : '';
+        document.getElementById('pm-sku').value = p ? (p.sku || '') : '';
+        const hasDiscount = Boolean(p && p.originalPrice && p.originalPrice > p.price);
+        const displayPrice = p ? (hasDiscount ? p.originalPrice : p.price) : null;
+        document.getElementById('pm-price').value = displayPrice !== null ? Math.round(displayPrice) : '';
+        document.getElementById('pm-discountPercent').value = hasDiscount
+          ? String(Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100))
+          : '';
+        document.getElementById('pm-saleLabel').value = p && p.saleLabel ? p.saleLabel : '';
+        const sColor = (p && p.saleColor) || settings.saleBadgeColor || '#DC2626';
+        document.getElementById('pm-saleColor').value = sColor;
+        document.getElementById('pm-saleColorHex').textContent = sColor.toUpperCase();
+        document.getElementById('pm-stock').value = p && p.stock !== undefined ? p.stock : 15;
+        document.getElementById('pm-isNew').checked = p ? Boolean(p.isNew) : true;
+        document.getElementById('pm-category').value = p ? p.category : 'Outerwear';
+        document.getElementById('pm-gender').value = p ? p.gender : 'Women';
+        document.getElementById('pm-primaryImage').value = p ? p.primaryImage : '';
+        const dimEl = document.getElementById('pm-img-dimensions');
+        if (dimEl) dimEl.classList.add('hidden');
+        document.getElementById('preview-pm-primaryImage').src = p ? p.primaryImage : '';
+        document.getElementById('pm-fabric').value = p ? (p.fabric || '') : '';
+        document.getElementById('pm-description').value = p ? (p.description || '') : '';
+
+        const sizes = p ? p.sizes : ['S', 'M', 'L'];
+        document.querySelectorAll('#pm-sizes input[type="checkbox"]').forEach((cb) => {
+          cb.checked = sizes.includes(cb.value);
+        });
+
+        const colors = p && Array.isArray(p.colors) && p.colors.length
+          ? p.colors
+          : [{ name: 'Obsidian', hex: '#111111' }];
+        renderModalColors(colors);
+        renderModalGallery(p && Array.isArray(p.galleryImages) ? p.galleryImages : []);
+
+        const modal = document.getElementById('product-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      const NAMED_COLORS = [
+        { name: 'Obsidian', hex: '#111111' },
+        { name: 'Jet Black', hex: '#000000' },
+        { name: 'Charcoal', hex: '#373737' },
+        { name: 'Graphite', hex: '#4B5563' },
+        { name: 'Heather', hex: '#9CA3AF' },
+        { name: 'Silver', hex: '#CBD5E1' },
+        { name: 'Crisp White', hex: '#FFFFFF' },
+        { name: 'Chalk', hex: '#EFECE6' },
+        { name: 'Ivory', hex: '#F2EFE9' },
+        { name: 'Ecru', hex: '#E8E4D9' },
+        { name: 'Oatmeal', hex: '#E5DEC9' },
+        { name: 'Stone', hex: '#D6D3CD' },
+        { name: 'Sand', hex: '#D8CBB8' },
+        { name: 'Champagne', hex: '#DECBB7' },
+        { name: 'Camel', hex: '#C2A382' },
+        { name: 'Taupe', hex: '#8B7D6B' },
+        { name: 'Cognac', hex: '#8B4513' },
+        { name: 'Espresso', hex: '#3E2F28' },
+        { name: 'Terracotta', hex: '#C86D51' },
+        { name: 'Rust', hex: '#A04028' },
+        { name: 'Burgundy', hex: '#6B1D2F' },
+        { name: 'Crimson', hex: '#DC2626' },
+        { name: 'Blush', hex: '#E8B4B8' },
+        { name: 'Rose', hex: '#C97B84' },
+        { name: 'Coral', hex: '#E07A5F' },
+        { name: 'Mustard', hex: '#D4A017' },
+        { name: 'Amber', hex: '#D97706' },
+        { name: 'Olive', hex: '#555D47' },
+        { name: 'Sage', hex: '#8A9A5B' },
+        { name: 'Forest', hex: '#1F3A2E' },
+        { name: 'Emerald', hex: '#16A34A' },
+        { name: 'Teal', hex: '#0F766E' },
+        { name: 'Ice Blue', hex: '#BAE6FD' },
+        { name: 'Sky Blue', hex: '#38BDF8' },
+        { name: 'Cobalt', hex: '#2563EB' },
+        { name: 'Indigo', hex: '#1E293B' },
+        { name: 'Navy', hex: '#172554' },
+        { name: 'Lavender', hex: '#C4B5FD' },
+        { name: 'Plum', hex: '#581C87' },
+      ];
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      function getColorNameFromHex(hex) {
+        if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return 'Custom';
+        const target = hexToRgb(hex);
+        let best = NAMED_COLORS[0];
+        let minDist = Infinity;
+        for (const item of NAMED_COLORS) {
+          const rgb = hexToRgb(item.hex);
+          const dist =
+            (target.r - rgb.r) ** 2 +
+            (target.g - rgb.g) ** 2 +
+            (target.b - rgb.b) ** 2;
+          if (dist < minDist) {
+            minDist = dist;
+            best = item;
+          }
+        }
+        return best.name;
+      }
+
+      async function deleteUploadedPhotoIfLocal(url) {
+        if (!url || !String(url).startsWith('/uploads/')) return;
+        try {
+          await fetch('/api/upload', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url }),
+          });
+        } catch { }
+      }
+
+      function renderModalColors(colors) {
+        const listEl = document.getElementById('pm-colors-list');
+        if (!listEl) return;
+        listEl.innerHTML = colors.map((c, idx) => `
+          <div class="pm-color-row flex flex-col gap-1.5 p-2 border border-[#E5E5E5] rounded-[2px] bg-[#F7F7F7]">
+            <div class="flex items-center gap-2">
+              <input type="color" value="${c.hex || '#111111'}" aria-label="Color picker ${idx + 1}"
+                class="pm-color-hex w-8 h-8 p-0 border border-[#E5E5E5] rounded-[2px] cursor-pointer bg-white shrink-0" />
+              <input type="text" value="${c.hex || '#111111'}" placeholder="#111111" maxlength="7" aria-label="Hex code ${idx + 1}"
+                class="pm-color-hex-text w-24 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px] font-mono uppercase shrink-0" />
+              <input type="text" value="${c.name || getColorNameFromHex(c.hex || '#111111')}" placeholder="Color name" required aria-label="Color name ${idx + 1}"
+                class="pm-color-name flex-1 min-w-0 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px]" />
+              <button type="button" data-remove-color-row="${idx}" aria-label="Remove color"
+                class="w-8 h-8 flex items-center justify-center text-[#666666] hover:text-[#DC2626] rounded-[2px] shrink-0">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input type="text" value="${c.image || ''}" placeholder="Primary Photo URL or Upload" aria-label="Primary Photo URL or Upload ${idx + 1}"
+                class="pm-color-image flex-1 min-w-0 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[11px]" />
+              <label class="h-8 px-2.5 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1 cursor-pointer text-[11px] font-medium shrink-0">
+                <i data-lucide="upload" class="w-3 h-3"></i>
+                <span>Upload</span>
+                <input type="file" accept="image/*" data-color-file-target="pm-color-image" class="pm-color-file hidden" />
+              </label>
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons();
+      }
+
+      function renderModalGallery(images) {
+        const listEl = document.getElementById('pm-gallery-list');
+        if (!listEl) return;
+        listEl.innerHTML = images.map((url, idx) => `
+          <div class="pm-gallery-row flex flex-col gap-1.5 p-2 border border-[#E5E5E5] rounded-[2px] bg-[#F7F7F7]">
+            <label class="block text-[11px] font-medium text-[#111111]">Primary Photo URL or Upload</label>
+            <div class="flex items-center gap-2">
+              <img src="${url || ''}" alt="Primary Photo ${idx + 1}" class="pm-gallery-preview w-8 aspect-[3/4] object-cover bg-white border border-[#E5E5E5] rounded-[2px] shrink-0" />
+              <input type="text" value="${url || ''}" placeholder="Primary Photo URL or Upload" aria-label="Primary Photo URL or Upload ${idx + 1}"
+                class="pm-gallery-url flex-1 min-w-0 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px]" />
+              <label class="h-8 px-2.5 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1 cursor-pointer text-[11px] font-medium shrink-0">
+                <i data-lucide="upload" class="w-3 h-3"></i>
+                <span>Upload</span>
+                <input type="file" accept="image/*" class="pm-gallery-file hidden" />
+              </label>
+              <button type="button" data-remove-gallery-row="${idx}" aria-label="Remove photo"
+                class="w-8 h-8 flex items-center justify-center text-[#666666] hover:text-[#DC2626] rounded-[2px] shrink-0">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons();
+      }
+
+      function renderHeroSlidesList(slides) {
+        const container = document.getElementById('set-heroImages-list');
+        if (!container) return;
+        const list = Array.isArray(slides) ? slides : [];
+        container.innerHTML = list.length
+          ? list.map((url, idx) => `
+            <div class="hero-slide-row flex items-center gap-2 p-2 bg-white border border-[#E5E5E5] rounded-[2px]">
+              <img src="${url || ''}" alt="Slide ${idx + 1}" class="hero-slide-thumb w-10 h-12 object-cover bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] shrink-0" />
+              <input type="text" value="${url || ''}" placeholder="https://... or /uploads/..." aria-label="Lookbook slide ${idx + 1}"
+                class="hero-slide-url flex-1 min-w-0 h-9 px-2.5 border border-[#E5E5E5] rounded-[2px] text-[12px]" />
+              <button type="button" data-remove-hero-slide="${idx}" aria-label="Remove slide"
+                class="w-9 h-9 flex items-center justify-center text-[#666666] hover:text-[#DC2626] rounded-[2px] shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `).join('')
+          : '<p class="text-[12px] text-[#666666] py-2">No lookbook slides added yet. Click "+ Add URL" or "Upload Slide(s)".</p>';
+        lucide.createIcons();
+      }
+
+      function readHeroSlidesList() {
+        return Array.from(document.querySelectorAll('#set-heroImages-list .hero-slide-url'))
+          .map((input) => input.value.trim())
+          .filter(Boolean);
+      }
+
+      function readModalGallery() {
+        return Array.from(document.querySelectorAll('#pm-gallery-list .pm-gallery-url'))
+          .map((input) => input.value.trim())
+          .filter(Boolean);
+      }
+
+      function readModalColors() {
+        return Array.from(document.querySelectorAll('#pm-colors-list .pm-color-row'))
+          .map((row) => {
+            const hexText = (row.querySelector('.pm-color-hex-text')?.value || '').trim();
+            const hexPicker = row.querySelector('.pm-color-hex')?.value || '#111111';
+            const validHex = /^#[0-9A-Fa-f]{6}$/.test(hexText) ? hexText : hexPicker;
+            const rawName = (row.querySelector('.pm-color-name')?.value || '').trim();
+            const colorImage = (row.querySelector('.pm-color-image')?.value || '').trim();
+            return {
+              name: rawName || getColorNameFromHex(validHex),
+              hex: validHex,
+              ...(colorImage ? { image: colorImage } : {}),
+            };
+          });
+      }
+
+      function closeProductModal() {
+        const modal = document.getElementById('product-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      async function safeJson(url) {
+        try {
+          const r = await fetch(url);
+          if (!r.ok) return {};
+          return await r.json();
+        } catch {
+          return {};
+        }
+      }
+
+      async function loadAll() {
+        const [pRes, sRes, cRes, oRes, uRes] = await Promise.all([
+          safeJson('/api/products'),
+          safeJson('/api/settings'),
+          safeJson('/api/customers'),
+          safeJson('/api/orders'),
+          safeJson('/api/uploads'),
+        ]);
+        products = pRes.products || [];
+        settings = sRes.settings || {};
+        renderProducts();
+        renderUploads(uRes.uploads || []);
+
+        // Populate settings form
+        document.getElementById('set-brandName').value = settings.brandName || '';
+        document.getElementById('set-freeShipping').value = settings.freeShippingThresholdUSD ?? 250;
+        document.getElementById('set-logoUrl').value = settings.logoUrl || '';
+        document.getElementById('set-heroEyebrow').value = settings.heroEyebrow || '';
+        document.getElementById('set-heroHeadline').value = settings.heroHeadline || '';
+        document.getElementById('set-heroSubcopy').value = settings.heroSubcopy || '';
+        document.getElementById('set-heroCtaText').value = settings.heroCtaText || '';
+        document.getElementById('set-heroSwipeMs').value = settings.heroSwipeMs ?? 5000;
+        const initialSlides = Array.isArray(settings.heroImages) && settings.heroImages.length
+          ? settings.heroImages
+          : (settings.heroImage ? [settings.heroImage] : []);
+        renderHeroSlidesList(initialSlides);
+        document.getElementById('set-adminWhatsApp').value = settings.adminWhatsApp || '';
+        document.getElementById('set-newsletterCopy').value = settings.newsletterCopy || '';
+        document.getElementById('set-footerCopyright').value = settings.footerCopyright || '';
+
+        // Clients table
+        const tbody = document.getElementById('clients-table-body');
+        const clients = cRes.customers || [];
+        tbody.innerHTML = clients.length
+          ? clients.map((c) => `
+              <tr>
+                <td class="py-3 px-4 tabular-nums font-medium">${c.customerId}</td>
+                <td class="py-3 px-4">${c.fullName}</td>
+                <td class="py-3 px-4">${c.email}</td>
+                <td class="py-3 px-4 tabular-nums">${c.phone}</td>
+                <td class="py-3 px-4">${c.address}</td>
+                <td class="py-3 px-4 text-[#666666] tabular-nums">${new Date(c.lastLoginAt).toLocaleString()}</td>
+              </tr>
+            `).join('')
+          : '<tr><td colspan="6" class="py-8 text-center text-[#666666]">No registered clients yet.</td></tr>';
+
+        // Orders
+        const ordersEl = document.getElementById('orders-list');
+        const orders = oRes.orders || [];
+        const pendingCount = orders.filter((o) => o.status === 'Pending Confirmation').length;
+        const ordersTabBtn = document.querySelector('[data-tab="orders"]');
+        if (ordersTabBtn) {
+          ordersTabBtn.textContent = pendingCount > 0 ? `Orders (${pendingCount} Pending)` : 'Orders';
+        }
+
+        function buildClientWhatsAppUrl(order) {
+          const clientPhone = (order.customerPhone || '').replace(/[^0-9]/g, '');
+          const itemsSummary = order.items.map((i) => `${i.qty}x ${i.title} (${i.size})`).join(', ');
+          const lines = [
+            `Aditi Boutique — Order Confirmed`,
+            order.customerName ? `Hello ${order.customerName},` : `Hello,`,
+            `Your order #${order.orderId} has been confirmed!`,
+            `Items: ${itemsSummary}`,
+            `Total: ₹${order.subtotalUSD}`,
+            `Thank you for shopping with Aditi Boutique.`,
+          ];
+          const text = encodeURIComponent(lines.join('\n'));
+          return clientPhone ? `https://wa.me/${clientPhone}?text=${text}` : `https://wa.me/?text=${text}`;
+        }
+
+        ordersEl.innerHTML = orders.length
+          ? orders.slice().reverse().map((o) => {
+            const isPending = o.status === 'Pending Confirmation';
+            const isConfirmed = o.status === 'Confirmed';
+            const statusColor = isConfirmed
+              ? 'text-[#16A34A]'
+              : isPending
+                ? 'text-[#D97706]'
+                : 'text-[#DC2626]';
+            const clientWaUrl = buildClientWhatsAppUrl(o);
+            return `
+                <div class="p-4 border border-[#E5E5E5] rounded-[2px] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-semibold tabular-nums">#${o.orderId}</span>
+                      <span class="text-[11px] font-medium uppercase tracking-wider ${statusColor}">${o.status}</span>
+                      <span class="text-[12px] text-[#666666]">${new Date(o.createdAt).toLocaleString()}</span>
+                    </div>
+                    ${o.customerEmail || o.customerPhone ? `<p class="text-[12px] text-[#666666] mt-0.5">Client: ${[o.customerName, o.customerEmail, o.customerPhone].filter(Boolean).join(' · ')}</p>` : ''}
+                    <p class="text-[13px] text-[#111111] mt-1">${o.items.map((i) => `${i.qty}× ${i.title} (${i.size})`).join(', ')}</p>
+                  </div>
+                  <div class="flex items-center gap-2 flex-wrap shrink-0">
+                    <span class="font-semibold tabular-nums text-[15px] mr-1">₹${o.subtotalUSD}</span>
+                    ${isConfirmed ? `
+                      <a href="${clientWaUrl}" target="_blank" rel="noopener"
+                        class="h-9 px-3 border border-[#16A34A] text-[#16A34A] hover:bg-[#16A34A] hover:text-white text-[12px] font-medium rounded-[2px] inline-flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span>Client WhatsApp</span>
+                      </a>
+                    ` : ''}
+                    ${isPending ? `
+                      <button type="button" data-order-id="${o.orderId}" data-order-status="Confirmed"
+                        class="h-9 px-3.5 bg-[#000000] hover:bg-[#262626] text-white text-[12px] font-medium rounded-[2px]">
+                        Confirm Order
+                      </button>
+                      <button type="button" data-order-id="${o.orderId}" data-order-status="Cancelled"
+                        class="h-9 px-3 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] text-[12px] font-medium rounded-[2px]">
+                        Cancel
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+          }).join('')
+          : '<p class="py-8 text-center text-[#666666] border border-[#E5E5E5] rounded-[2px]">No orders placed yet.</p>';
+        lucide.createIcons();
+      }
+
+      function renderUploads(uploads) {
+        const grid = document.getElementById('uploads-grid');
+        if (!grid) return;
+        grid.innerHTML = uploads.length
+          ? uploads.map((u) => `
+              <div class="border border-[#E5E5E5] rounded-[2px] bg-white overflow-hidden flex flex-col">
+                <div class="bg-[#F7F7F7] border-b border-[#E5E5E5]">
+                  <img src="${u.url}" alt="${u.filename}" class="aspect-[3/4] w-full object-cover" />
+                </div>
+                <div class="p-3 flex flex-col gap-2">
+                  <p class="text-[12px] font-medium text-[#111111] truncate" title="${u.filename}">${u.filename}</p>
+                  <p class="text-[11px] text-[#666666] tabular-nums">${u.sizeKB} KB</p>
+                  <div class="flex gap-1.5 pt-1">
+                    <button type="button" data-copy-upload="${u.url}" class="flex-1 h-8 border border-[#E5E5E5] hover:border-[#111111] text-[11px] font-medium rounded-[2px]">Copy URL</button>
+                    <button type="button" data-delete-upload="${u.url}" aria-label="Delete ${u.filename}"
+                      class="w-8 h-8 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] flex items-center justify-center rounded-[2px]">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `).join('')
+          : '<p class="col-span-full py-12 text-center text-[#666666] border border-[#E5E5E5] rounded-[2px]">No uploaded photos yet.</p>';
+        lucide.createIcons();
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        let knownOrderCount = null;
+        loadAll().then(() => {
+          fetch('/api/orders').then((r) => r.json()).then((d) => {
+            knownOrderCount = (d.orders || []).length;
+          });
+        });
+        setInterval(async () => {
+          try {
+            const res = await fetch('/api/orders').then((r) => r.json());
+            const list = res.orders || [];
+            if (knownOrderCount !== null && list.length > knownOrderCount) {
+              const latest = list[list.length - 1];
+              toast(`New order #${latest.orderId} arrived`);
+              loadAll();
+            }
+            knownOrderCount = list.length;
+          } catch { }
+        }, 5000);
+        lucide.createIcons();
+
+        // Tab switching
+        document.querySelectorAll('.admin-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            document.querySelectorAll('.admin-tab').forEach((b) => {
+              const active = b.dataset.tab === tab;
+              b.className = `admin-tab h-9 px-4 text-[13px] font-medium rounded-[2px] border ${active ? 'bg-[#000000] text-white border-[#000000]' : 'bg-white text-[#666666] border-[#E5E5E5] hover:text-[#111111]'
+                }`;
+            });
+            ['products', 'settings', 'clients', 'orders', 'uploads'].forEach((t) => {
+              document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+            });
+          });
+        });
+
+        // File uploads
+        document.addEventListener('change', (e) => {
+          const input = e.target;
+          if (input.matches('input[type="file"][data-upload-target]') && input.files[0]) {
+            uploadImageFile(input.files[0], input.dataset.uploadTarget);
+          }
+        });
+
+        // Lookbook Auto-Swipe Gallery actions
+        document.getElementById('add-hero-slide-btn').addEventListener('click', () => {
+          const slides = readHeroSlidesList();
+          slides.push('');
+          renderHeroSlidesList(slides);
+        });
+
+        document.getElementById('set-heroImages-list').addEventListener('click', (e) => {
+          const remBtn = e.target.closest('[data-remove-hero-slide]');
+          if (!remBtn) return;
+          const idx = Number(remBtn.dataset.removeHeroSlide);
+          const slides = Array.from(document.querySelectorAll('#set-heroImages-list .hero-slide-url')).map((i) => i.value.trim());
+          slides.splice(idx, 1);
+          renderHeroSlidesList(slides);
+        });
+
+        document.getElementById('set-heroImages-list').addEventListener('input', (e) => {
+          if (e.target.classList.contains('hero-slide-url')) {
+            const thumb = e.target.closest('.hero-slide-row')?.querySelector('.hero-slide-thumb');
+            if (thumb) thumb.src = e.target.value.trim();
+          }
+        });
+
+        document.getElementById('set-heroImages-upload').addEventListener('change', async (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          const slides = readHeroSlidesList();
+          for (const file of files) {
+            const dataUrl = await new Promise((resolve) => {
+              const r = new FileReader();
+              r.onload = () => resolve(r.result);
+              r.readAsDataURL(file);
+            });
+            const res = await fetch('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: file.name, dataUrl }),
+            });
+            const data = await res.json();
+            if (data.ok && data.url) slides.push(data.url);
+          }
+          renderHeroSlidesList(slides);
+          e.target.value = '';
+          toast(`${files.length} lookbook slide(s) uploaded`);
+        });
+
+        // Live URL preview updates
+        document.getElementById('pm-primaryImage')?.addEventListener('input', (e) => {
+          const prev = document.getElementById('preview-pm-primaryImage');
+          if (prev) prev.src = e.target.value;
+        });
+
+        // Uploaded Photos Manager actions
+        document.getElementById('uploads-grid').addEventListener('click', async (e) => {
+          const copyBtn = e.target.closest('[data-copy-upload]');
+          if (copyBtn) {
+            try { await navigator.clipboard.writeText(copyBtn.dataset.copyUpload); } catch { }
+            toast('Photo URL copied');
+            return;
+          }
+          const delBtn = e.target.closest('[data-delete-upload]');
+          if (delBtn) {
+            await deleteUploadedPhotoIfLocal(delBtn.dataset.deleteUpload);
+            toast('Uploaded photo deleted');
+            loadAll();
+          }
+        });
+
+        // Order Confirm / Cancel actions
+        document.getElementById('orders-list').addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-order-status]');
+          if (!btn) return;
+          const nextStatus = btn.dataset.orderStatus;
+          const res = await fetch(`/api/orders/${btn.dataset.orderId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: nextStatus }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            toast(`Order #${btn.dataset.orderId} ${nextStatus.toLowerCase()}`);
+            if (nextStatus === 'Confirmed' && data.order) {
+              const clientPhone = (data.order.customerPhone || '').replace(/[^0-9]/g, '');
+              const itemsSummary = data.order.items.map((i) => `${i.qty}x ${i.title} (${i.size})`).join(', ');
+              const msg = [
+                'Aditi Boutique — Order Confirmed',
+                data.order.customerName ? `Hello ${data.order.customerName},` : 'Hello,',
+                `Your order #${data.order.orderId} has been confirmed!`,
+                `Items: ${itemsSummary}`,
+                `Total: ₹${data.order.subtotalUSD}`,
+                'Thank you for shopping with Aditi Boutique.',
+              ].join('\n');
+              const url = clientPhone
+                ? `https://wa.me/${clientPhone}?text=${encodeURIComponent(msg)}`
+                : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+              window.open(url, '_blank', 'noopener');
+            }
+            loadAll();
+          }
+        });
+
+        // Product grid actions
+        document.getElementById('admin-products-grid').addEventListener('click', async (e) => {
+          const editBtn = e.target.closest('[data-edit]');
+          if (editBtn) {
+            const p = products.find((x) => x.id === editBtn.dataset.edit);
+            if (p) openProductModal(p);
+            return;
+          }
+          const delBtn = e.target.closest('[data-del]');
+          if (delBtn) {
+            await fetch(`/api/products/${delBtn.dataset.del}`, { method: 'DELETE' });
+            toast('Product deleted');
+            loadAll();
+          }
+        });
+
+        document.getElementById('add-product-btn').addEventListener('click', () => openProductModal(null));
+        document.getElementById('pm-close').addEventListener('click', closeProductModal);
+        document.getElementById('pm-cancel').addEventListener('click', closeProductModal);
+
+        document.getElementById('pm-add-color').addEventListener('click', () => {
+          const current = readModalColors();
+          const defaultHex = '#C2A382';
+          current.push({ name: getColorNameFromHex(defaultHex), hex: defaultHex });
+          renderModalColors(current);
+        });
+
+        document.getElementById('pm-colors-list').addEventListener('input', (e) => {
+          const row = e.target.closest('.pm-color-row');
+          if (!row) return;
+          if (e.target.classList.contains('pm-color-hex')) {
+            const hex = e.target.value.toUpperCase();
+            const textInput = row.querySelector('.pm-color-hex-text');
+            const nameInput = row.querySelector('.pm-color-name');
+            if (textInput) textInput.value = hex;
+            if (nameInput) nameInput.value = getColorNameFromHex(hex);
+          } else if (e.target.classList.contains('pm-color-hex-text')) {
+            const val = e.target.value.trim();
+            if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+              const picker = row.querySelector('.pm-color-hex');
+              const nameInput = row.querySelector('.pm-color-name');
+              if (picker) picker.value = val;
+              if (nameInput) nameInput.value = getColorNameFromHex(val);
+            }
+          }
+        });
+
+        document.getElementById('pm-colors-list').addEventListener('change', async (e) => {
+          if (e.target.classList.contains('pm-color-file') && e.target.files[0]) {
+            const row = e.target.closest('.pm-color-row');
+            const targetClass = e.target.dataset.colorFileTarget || 'pm-color-image';
+            const imgInput = row?.querySelector(`.${targetClass}`);
+            const file = e.target.files[0];
+            const dataUrl = await fileToProductDataUrl(file, 900, 1200);
+            const res = await fetch('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: file.name, dataUrl }),
+            });
+            const data = await res.json();
+            if (data.ok && imgInput) {
+              imgInput.value = data.url;
+              toast('Color photo fitted to 900 × 1200 px & uploaded');
+            }
+          }
+        });
+
+        document.getElementById('pm-colors-list').addEventListener('click', (e) => {
+          const rem = e.target.closest('[data-remove-color-row]');
+          if (!rem) return;
+          const idx = Number(rem.dataset.removeColorRow);
+          const current = readModalColors();
+          if (current.length <= 1) {
+            toast('At least one color is required');
+            return;
+          }
+          current.splice(idx, 1);
+          renderModalColors(current);
+        });
+
+        document.getElementById('pm-add-gallery-photo').addEventListener('click', () => {
+          const current = Array.from(document.querySelectorAll('#pm-gallery-list .pm-gallery-url')).map((i) => i.value);
+          current.push('');
+          renderModalGallery(current);
+        });
+
+        document.getElementById('pm-gallery-list').addEventListener('input', (e) => {
+          if (e.target.classList.contains('pm-gallery-url')) {
+            const row = e.target.closest('.pm-gallery-row');
+            const img = row?.querySelector('.pm-gallery-preview');
+            if (img) img.src = e.target.value;
+          }
+        });
+
+        document.getElementById('pm-gallery-list').addEventListener('change', async (e) => {
+          if (e.target.classList.contains('pm-gallery-file') && e.target.files[0]) {
+            const row = e.target.closest('.pm-gallery-row');
+            const urlInput = row?.querySelector('.pm-gallery-url');
+            const img = row?.querySelector('.pm-gallery-preview');
+            const file = e.target.files[0];
+            const dataUrl = await fileToProductDataUrl(file, 900, 1200);
+            const res = await fetch('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: file.name, dataUrl }),
+            });
+            const data = await res.json();
+            if (data.ok && urlInput) {
+              urlInput.value = data.url;
+              if (img) img.src = data.url;
+              toast('Photo fitted to 900 × 1200 px & uploaded');
+            }
+          }
+        });
+
+        // Live image dimension check on primary preview
+        const primaryPreviewImg = document.getElementById('preview-pm-primaryImage');
+        if (primaryPreviewImg) {
+          primaryPreviewImg.addEventListener('load', () => {
+            const dimEl = document.getElementById('pm-img-dimensions');
+            if (!dimEl || !primaryPreviewImg.naturalWidth) return;
+            const w = primaryPreviewImg.naturalWidth;
+            const h = primaryPreviewImg.naturalHeight;
+            const ratio = w / h;
+            const isGoodRatio = ratio >= 0.68 && ratio <= 0.82;
+            const isGoodRes = w >= 600 && h >= 800;
+            dimEl.classList.remove('hidden', 'text-[#16A34A]', 'text-[#D97706]');
+            if (isGoodRatio && isGoodRes) {
+              dimEl.textContent = `Detected: ${w} × ${h} px — 3:4 Perfect Fit`;
+              dimEl.classList.add('text-[#16A34A]');
+            } else {
+              dimEl.textContent = `Detected: ${w} × ${h} px — Recommended: 900 × 1200 px (3:4)`;
+              dimEl.classList.add('text-[#D97706]');
+            }
+          });
+        }
+
+        document.getElementById('pm-gallery-list').addEventListener('click', (e) => {
+          const rem = e.target.closest('[data-remove-gallery-row]');
+          if (!rem) return;
+          const idx = Number(rem.dataset.removeGalleryRow);
+          const current = Array.from(document.querySelectorAll('#pm-gallery-list .pm-gallery-url')).map((i) => i.value);
+          current.splice(idx, 1);
+          renderModalGallery(current);
+        });
+
+        document.getElementById('pm-saleColor').addEventListener('input', (e) => {
+          document.getElementById('pm-saleColorHex').textContent = e.target.value.toUpperCase();
+        });
+
+        document.getElementById('product-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('pm-id').value;
+          const sizes = Array.from(document.querySelectorAll('#pm-sizes input:checked')).map((c) => c.value);
+          const colors = readModalColors();
+          const galleryImages = readModalGallery();
+          const basePrice = Number(document.getElementById('pm-price').value);
+          const pct = Math.min(95, Math.max(0, Number(document.getElementById('pm-discountPercent').value || 0)));
+          const finalPrice = pct > 0 ? Math.round(basePrice * (1 - pct / 100)) : basePrice;
+          const finalOriginal = pct > 0 ? basePrice : null;
+          const payload = {
+            title: document.getElementById('pm-title').value,
+            sku: document.getElementById('pm-sku').value,
+            price: finalPrice,
+            originalPrice: finalOriginal,
+            saleLabel: document.getElementById('pm-saleLabel').value.trim() || null,
+            saleColor: document.getElementById('pm-saleColor').value || '#DC2626',
+            stock: Number(document.getElementById('pm-stock').value || 0),
+            isNew: document.getElementById('pm-isNew').checked,
+            category: document.getElementById('pm-category').value,
+            gender: document.getElementById('pm-gender').value,
+            primaryImage: document.getElementById('pm-primaryImage').value,
+            secondaryImage: document.getElementById('pm-primaryImage').value,
+            galleryImages,
+            sizes: sizes.length ? sizes : ['M'],
+            colors: colors.length ? colors : [{ name: 'Obsidian', hex: '#111111' }],
+            fabric: document.getElementById('pm-fabric').value,
+            description: document.getElementById('pm-description').value,
+          };
+
+          const url = id ? `/api/products/${id}` : '/api/products';
+          const method = id ? 'PUT' : 'POST';
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) {
+            closeProductModal();
+            toast(id ? 'Product updated' : 'Product added');
+            loadAll();
+          }
+        });
+
+        document.getElementById('settings-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const heroImages = readHeroSlidesList();
+          const primaryHero = heroImages[0] || '';
+          const payload = {
+            brandName: document.getElementById('set-brandName').value,
+            freeShippingThresholdUSD: Number(document.getElementById('set-freeShipping').value || 2500),
+            logoUrl: document.getElementById('set-logoUrl').value,
+            heroEyebrow: document.getElementById('set-heroEyebrow').value,
+            heroHeadline: document.getElementById('set-heroHeadline').value,
+            heroSubcopy: document.getElementById('set-heroSubcopy').value,
+            heroCtaText: document.getElementById('set-heroCtaText').value,
+            heroImage: primaryHero,
+            heroImages: heroImages.length ? heroImages : (primaryHero ? [primaryHero] : []),
+            heroSwipeMs: Math.max(500, Number(document.getElementById('set-heroSwipeMs').value || 5000)),
+            adminWhatsApp: document.getElementById('set-adminWhatsApp').value,
+            newsletterCopy: document.getElementById('set-newsletterCopy').value,
+            footerCopyright: document.getElementById('set-footerCopyright').value,
+          };
+          const res = await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) toast('Website settings saved');
+        });
+      });
+    })();
+  </script>
+</body>
+
+</html>

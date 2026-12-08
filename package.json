@@ -1,0 +1,14 @@
+{
+  "name": "aditi-boutique",
+  "version": "1.0.0",
+  "description": "Aditi Boutique editorial e-commerce storefront and Express backend with Excel client export",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "xlsx": "^0.18.5"
+  }
+}
