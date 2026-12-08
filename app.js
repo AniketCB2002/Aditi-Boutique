@@ -524,30 +524,29 @@
           <article class="product-card group flex flex-col">
             <div
               data-open-qv="${product.id}"
+              data-swipe-product="${product.id}"
               role="button"
               tabindex="0"
               aria-label="View ${product.title}"
-              class="relative aspect-[3/4] w-full overflow-hidden bg-[#F7F7F7] cursor-pointer rounded-[2px] border border-[#E5E5E5]/70 group-hover:border-[#111111]/30 editorial-transition"
-              style="aspect-ratio: 3 / 4;"
+              class="relative aspect-[3/4] w-full overflow-hidden bg-[#F7F7F7] cursor-pointer rounded-[2px] border border-[#E5E5E5]/70 group-hover:border-[#111111]/30 select-none editorial-transition"
+              style="aspect-ratio: 3 / 4; touch-action: pan-y;"
             >
-              <img data-card-img="${product.id}" src="${activeCardPrimary}" alt="${product.title} — ${selectedColor.name}" loading="lazy"
+              <img data-card-img="${product.id}" draggable="false" src="${activeCardPrimary}" alt="${product.title} — ${selectedColor.name}" loading="lazy"
                 onload="if(this.naturalWidth&&this.naturalHeight){const r=this.naturalWidth/this.naturalHeight;if(r<0.68||r>0.82){this.classList.remove('object-cover');this.classList.add('object-contain');}}"
-                class="w-full h-full object-cover object-center transition-all duration-300 ease-out group-hover:scale-[1.03] pointer-events-none" />
+                class="w-full h-full object-cover object-center transition-all duration-300 ease-out group-hover:scale-[1.03] pointer-events-none select-none" />
               <div data-card-tint="${product.id}" class="absolute inset-0 pointer-events-none ${showColorTint ? '' : 'hidden'}" style="background-color: ${selectedColor.hex}; mix-blend-mode: color; opacity: 0.34;"></div>
               <div class="absolute top-2.5 left-2.5 flex flex-col gap-1 pointer-events-none">${badgeHtml}</div>
               <div data-card-dots="${product.id}" class="absolute top-2.5 right-2.5 flex items-center gap-1.5 px-1.5 py-1 bg-white/90 backdrop-blur-sm border border-[#E5E5E5] rounded-full pointer-events-none">
                 ${product.colors.map((c, cIdx) => `<span class="rounded-full transition-all duration-200 ${selectedColorIdx === cIdx ? 'w-2.5 h-2.5 ring-1 ring-[#111111] ring-offset-1' : 'w-1.5 h-1.5 opacity-55'}" style="background-color: ${c.hex};"></span>`).join('')}
               </div>
-              ${cardPhotos.length > 1 ? `
-                <button type="button" data-card-prev="${product.id}" aria-label="Previous photo"
-                  class="opacity-0 group-hover:opacity-100 absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full flex items-center justify-center text-[#111111] editorial-transition">
-                  <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
-                </button>
-                <button type="button" data-card-next="${product.id}" aria-label="Next photo"
-                  class="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full flex items-center justify-center text-[#111111] editorial-transition">
-                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-                </button>
-              ` : ''}
+              <button type="button" data-card-prev="${product.id}" aria-label="Previous photo"
+                class="${cardPhotos.length > 1 ? 'flex' : 'hidden'} opacity-0 group-hover:opacity-100 absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full items-center justify-center text-[#111111] editorial-transition">
+                <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-card-next="${product.id}" aria-label="Next photo"
+                class="${cardPhotos.length > 1 ? 'flex' : 'hidden'} opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full items-center justify-center text-[#111111] editorial-transition">
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </button>
               <div class="quick-add-bar absolute inset-x-2.5 bottom-2.5 bg-white/95 backdrop-blur-md border border-[#E5E5E5] rounded-[2px] p-1.5">
                 <div class="flex items-center justify-between gap-1">
                   <span class="hidden xl:inline text-[10px] uppercase tracking-wider text-[#666666] pl-1.5 font-medium">Quick Add</span>
@@ -1363,6 +1362,18 @@
 
       const nameEl = document.querySelector(`[data-card-color-name="${pid}"]`);
       if (nameEl) nameEl.textContent = selectedColor.name;
+
+      const hasMulti = getProductColorPhotos(prod, colorIdx).length > 1;
+      const prevBtn = document.querySelector(`[data-card-prev="${pid}"]`);
+      const nextBtn = document.querySelector(`[data-card-next="${pid}"]`);
+      if (prevBtn) {
+        prevBtn.classList.toggle('hidden', !hasMulti);
+        prevBtn.classList.toggle('flex', hasMulti);
+      }
+      if (nextBtn) {
+        nextBtn.classList.toggle('hidden', !hasMulti);
+        nextBtn.classList.toggle('flex', hasMulti);
+      }
     }
 
     function updateCardImage(pid) {
@@ -1375,11 +1386,13 @@
       if (!photos.length) return;
       const cur = state.cardImageIdxByProduct[pid] || 0;
       const nextSrc = photos[((cur % photos.length) + photos.length) % photos.length];
-      if (imgEl.src !== nextSrc) {
+      if (imgEl.getAttribute('src') !== nextSrc) {
         imgEl.style.opacity = '0.35';
         imgEl.src = nextSrc;
         requestAnimationFrame(() => {
-          imgEl.style.opacity = '1';
+          requestAnimationFrame(() => {
+            imgEl.style.opacity = '1';
+          });
         });
       }
     }

@@ -19,14 +19,21 @@
       ],
       "colors": [
         {
-          "name": "Obsidian",
-          "hex": "#111111"
+          "name": "Ecru",
+          "hex": "#E8E0D5",
+          "image": "/uploads/Structured-Merino-Blazer-Colour--Oatmeal-1796751660347.jpg",
+          "images": [
+            "/uploads/Structured-Merino-Blazer-Colour--Oatmeal-1796751660347.jpg",
+            "/uploads/Structured-Merino-Blazer-Colour-Oatmeal--1796751614801.jpg",
+            "/uploads/Structured-Merino-Blazer-Colour-Oatmeal--1796751601911.jpg",
+            "/uploads/Structured-Merino-Blazer-Colour-Oatmeal--1796751606052.jpg"
+          ]
         }
       ],
       "fabric": "",
       "description": "",
-      "primaryImage": "/uploads/blazer-1796671076318.jpg",
-      "secondaryImage": "/uploads/blazer-1796671076318.jpg",
+      "primaryImage": "/uploads/Structured-Merino-Blazer-Colour-Oatmeal--1796751670679.jpg",
+      "secondaryImage": "/uploads/Structured-Merino-Blazer-Colour-Oatmeal--1796751670679.jpg",
       "saleLabel": null,
       "saleColor": "#dc2626",
       "galleryImages": []
