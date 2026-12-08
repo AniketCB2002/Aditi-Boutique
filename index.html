@@ -659,12 +659,22 @@
         <i data-lucide="x" class="w-[18px] h-[18px]" stroke-width="1.6"></i>
       </button>
 
-      <div class="w-full bg-[#F7F7F7] flex items-center justify-center shrink-0">
-        <div class="w-full aspect-[3/4] relative overflow-hidden" style="aspect-ratio: 3 / 4;">
-          <img id="qv-img" src="" alt="" class="w-full h-full object-cover object-center block" />
+      <div class="w-full bg-[#F7F7F7] flex flex-col justify-between shrink-0">
+        <div class="w-full aspect-[3/4] relative overflow-hidden select-none" style="aspect-ratio: 3 / 4; touch-action: pan-y;">
+          <img id="qv-img" draggable="false" src="" alt=""
+            class="w-full h-full object-cover object-center block transition-opacity duration-300 select-none" />
           <div id="qv-color-tint" class="hidden absolute inset-0 pointer-events-none"
             style="mix-blend-mode: color; opacity: 0.34;"></div>
+          <button id="qv-prev-img" type="button" aria-label="Previous product photo"
+            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full items-center justify-center text-[#111111] editorial-transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button id="qv-next-img" type="button" aria-label="Next product photo"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 bg-white/90 hover:bg-white border border-[#E5E5E5] rounded-full items-center justify-center text-[#111111] editorial-transition">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
         </div>
+        <div id="qv-thumbs" class="hidden grid-cols-4 gap-2 p-2.5 bg-white border-t border-[#E5E5E5]"></div>
       </div>
 
       <div class="p-5 sm:p-6 md:p-8 flex flex-col justify-between md:overflow-y-auto">

@@ -80,7 +80,15 @@
       "lastLoginAt": "2026-12-08T15:10:12.398Z"
     }
   ],
-  "cart": [],
+  "cart": [
+    {
+      "key": "ab-mxdnklxj-M-Ecru",
+      "productId": "ab-mxdnklxj",
+      "size": "M",
+      "color": "Ecru",
+      "qty": 1
+    }
+  ],
   "orders": [
     {
       "orderId": "AB-694242",

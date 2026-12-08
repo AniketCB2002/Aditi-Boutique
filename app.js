@@ -949,6 +949,64 @@
     }).join('');
 
     document.getElementById('qv-add-btn').textContent = `Add to Bag — ${formatPrice(product.price)}`;
+
+    const qvPrevBtn = document.getElementById('qv-prev-img');
+    const qvNextBtn = document.getElementById('qv-next-img');
+    const hasMultiQv = qvPhotos.length > 1;
+    if (qvPrevBtn) {
+      qvPrevBtn.classList.toggle('hidden', !hasMultiQv);
+      qvPrevBtn.classList.toggle('flex', hasMultiQv);
+    }
+    if (qvNextBtn) {
+      qvNextBtn.classList.toggle('hidden', !hasMultiQv);
+      qvNextBtn.classList.toggle('flex', hasMultiQv);
+    }
+
+    const qvThumbsEl = document.getElementById('qv-thumbs');
+    if (qvThumbsEl) {
+      const thumbPhotos = qvPhotos.slice(0, 4);
+      if (thumbPhotos.length > 1) {
+        qvThumbsEl.classList.remove('hidden');
+        qvThumbsEl.classList.add('grid');
+        qvThumbsEl.innerHTML = thumbPhotos
+          .map(
+            (url, tIdx) => `
+            <button type="button" data-qv-thumb="${tIdx}" aria-label="View photo ${tIdx + 1}"
+              class="aspect-[3/4] w-full overflow-hidden rounded-[2px] border editorial-transition ${safeIdx === tIdx ? 'border-[#111111] ring-1 ring-[#111111]' : 'border-[#E5E5E5] opacity-70 hover:opacity-100'}">
+              <img src="${url}" alt="${product.title} view ${tIdx + 1}" class="w-full h-full object-cover object-center pointer-events-none" />
+            </button>`
+          )
+          .join('');
+      } else {
+        qvThumbsEl.classList.add('hidden');
+        qvThumbsEl.classList.remove('grid');
+        qvThumbsEl.innerHTML = '';
+      }
+    }
+  }
+
+  function stopQuickViewAutoSlide() {
+    if (state.qvAutoTimer) {
+      clearInterval(state.qvAutoTimer);
+      state.qvAutoTimer = null;
+    }
+  }
+
+  function startQuickViewAutoSlide() {
+    stopQuickViewAutoSlide();
+    if (!state.quickView) return;
+    const total = getProductColorPhotos(state.quickView.product, state.quickView.colorIdx).length;
+    if (total <= 1) return;
+    state.qvAutoTimer = setInterval(() => {
+      if (!state.quickView) {
+        stopQuickViewAutoSlide();
+        return;
+      }
+      const photosCount = getProductColorPhotos(state.quickView.product, state.quickView.colorIdx).length;
+      if (photosCount <= 1) return;
+      state.quickView.imgIdx = ((state.quickView.imgIdx || 0) + 1) % photosCount;
+      renderQuickView();
+    }, 3000);
   }
 
   function openQuickView(productId) {
@@ -960,6 +1018,7 @@
     state.quickView = { product, colorIdx, size, imgIdx: 0, colorChosen };
     renderQuickView();
     openOverlay('quickview-modal', 'quickview-backdrop', 'quickview-panel', 'opacity-0 scale-[0.98]');
+    startQuickViewAutoSlide();
   }
 
   function renderSearchResults(query) {
@@ -1250,12 +1309,21 @@
       }
 
       // Quick View modal controls
+      const qvThumb = target.closest('[data-qv-thumb]');
+      if (qvThumb && state.quickView) {
+        state.quickView.imgIdx = Number(qvThumb.dataset.qvThumb);
+        renderQuickView();
+        startQuickViewAutoSlide();
+        return;
+      }
+
       const qvColor = target.closest('[data-qv-color]');
       if (qvColor && state.quickView) {
         state.quickView.colorIdx = Number(qvColor.dataset.qvColor);
         state.quickView.colorChosen = true;
         state.quickView.imgIdx = 0;
         renderQuickView();
+        startQuickViewAutoSlide();
         return;
       }
 
@@ -1491,23 +1559,32 @@
     document.getElementById('search-backdrop')?.addEventListener('click', () => closeOverlay('search-modal', 'search-backdrop', 'search-panel', 'opacity-0 -translate-y-3'));
     document.getElementById('search-input')?.addEventListener('input', (e) => renderSearchResults(e.target.value));
 
-    document.getElementById('qv-close-btn')?.addEventListener('click', () => closeOverlay('quickview-modal', 'quickview-backdrop', 'quickview-panel', 'opacity-0 scale-[0.98]'));
+    document.getElementById('qv-close-btn')?.addEventListener('click', () => {
+      stopQuickViewAutoSlide();
+      closeOverlay('quickview-modal', 'quickview-backdrop', 'quickview-panel', 'opacity-0 scale-[0.98]');
+    });
     document.getElementById('qv-prev-img')?.addEventListener('click', () => {
       if (!state.quickView) return;
       const total = getProductColorPhotos(state.quickView.product, state.quickView.colorIdx).length;
       state.quickView.imgIdx = ((state.quickView.imgIdx || 0) - 1 + total) % total;
       renderQuickView();
+      startQuickViewAutoSlide();
     });
     document.getElementById('qv-next-img')?.addEventListener('click', () => {
       if (!state.quickView) return;
       const total = getProductColorPhotos(state.quickView.product, state.quickView.colorIdx).length;
       state.quickView.imgIdx = ((state.quickView.imgIdx || 0) + 1) % total;
       renderQuickView();
+      startQuickViewAutoSlide();
     });
-    document.getElementById('quickview-backdrop')?.addEventListener('click', () => closeOverlay('quickview-modal', 'quickview-backdrop', 'quickview-panel', 'opacity-0 scale-[0.98]'));
+    document.getElementById('quickview-backdrop')?.addEventListener('click', () => {
+      stopQuickViewAutoSlide();
+      closeOverlay('quickview-modal', 'quickview-backdrop', 'quickview-panel', 'opacity-0 scale-[0.98]');
+    });
     document.getElementById('qv-add-btn')?.addEventListener('click', () => {
       if (!state.quickView) return;
       const { product, colorIdx, size } = state.quickView;
+      stopQuickViewAutoSlide();
       closeOverlay('quickview-modal', 'quickview-backdrop', 'quickview-panel', 'opacity-0 scale-[0.98]');
       addToCart(product, size, product.colors[colorIdx].name, true);
     });
