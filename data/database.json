@@ -28,6 +28,17 @@
             "/uploads/Structured-Merino-Blazer-Colour-Oatmeal--1796751601911.jpg",
             "/uploads/Structured-Merino-Blazer-Colour-Oatmeal--1796751606052.jpg"
           ]
+        },
+        {
+          "name": "Espresso",
+          "hex": "#462d1f",
+          "image": "/uploads/Structured-Merino-Blazer-colour-Brown-fr-1796754514521.jpg",
+          "images": [
+            "/uploads/Structured-Merino-Blazer-colour-Brown-fr-1796754514521.jpg",
+            "/uploads/Structured-Merino-Blazer-colour-Brown-Le-1796754519977.jpg",
+            "/uploads/Structured-Merino-Blazer-colour-Brown-Ba-1796754523674.jpg",
+            "/uploads/Structured-Merino-Blazer-colour-Brown-Ri-1796754528038.jpg"
+          ]
         }
       ],
       "fabric": "",

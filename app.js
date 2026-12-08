@@ -1152,25 +1152,6 @@
       }
       const target = e.target;
 
-      // Reset color selection back to normal when tapping outside color/card/quickview controls
-      if (
-        Object.keys(state.selectedColorsByProduct).length > 0 &&
-        !target.closest('[data-swatch-product], [data-quick-add], [data-open-qv], #quickview-panel')
-      ) {
-        state.selectedColorsByProduct = {};
-        renderProducts();
-      }
-
-      if (
-        state.quickView &&
-        state.quickView.colorChosen &&
-        target.closest('#quickview-panel') &&
-        !target.closest('[data-qv-color], [data-qv-size], #qv-add-btn, #qv-close-btn')
-      ) {
-        state.quickView.colorChosen = false;
-        renderQuickView();
-      }
-
       // Quick Add size button on card
       const quickAddBtn = target.closest('[data-quick-add]');
       if (quickAddBtn) {
