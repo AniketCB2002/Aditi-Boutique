@@ -1,0 +1,1661 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  Download,
+  ExternalLink,
+  Plus,
+  Send,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { api } from '../lib/api';
+import {
+  ALL_SIZES,
+  fileToDataUrl,
+  fileToProductDataUrl,
+  formatINR,
+  getColorNameFromHex,
+} from '../lib/constants';
+
+const DEFAULT_CATEGORIES = ['Outerwear', 'Knitwear', 'Tailoring', 'Accessories', 'Collections'];
+
+const EMPTY_PRODUCT = {
+  id: '',
+  title: '',
+  sku: '',
+  price: '',
+  discountPercent: '',
+  saleLabel: '',
+  saleColor: '#DC2626',
+  stock: 15,
+  isNew: true,
+  category: 'Outerwear',
+  subCategory: '',
+  gender: 'Women',
+  sizes: ['S', 'M', 'L'],
+  colors: [{ name: 'Obsidian', hex: '#111111', images: ['', '', '', ''] }],
+  fabric: '',
+  description: '',
+};
+
+function normalizeColorForModal(c) {
+  const imgs = Array.isArray(c.images) && c.images.length ? c.images : c.image ? [c.image] : [];
+  return {
+    name: c.name || getColorNameFromHex(c.hex || '#111111'),
+    hex: c.hex || '#111111',
+    images: [imgs[0] || '', imgs[1] || '', imgs[2] || '', imgs[3] || ''],
+  };
+}
+
+export default function AdminStudio({ onNavigateStorefront }) {
+  const [activeTab, setActiveTab] = useState('products');
+  const [products, setProducts] = useState([]);
+  const [settings, setSettings] = useState({});
+  const [customers, setCustomers] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [uploads, setUploads] = useState([]);
+  const [toastMsg, setToastMsg] = useState('');
+
+  // Product modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_PRODUCT);
+
+  // Settings form state
+  const [settingsForm, setSettingsForm] = useState({
+    brandName: 'Aditi Boutique',
+    freeShippingThresholdUSD: 2500,
+    logoUrl: '',
+    heroEyebrow: '',
+    heroCtaText: '',
+    heroHeadline: '',
+    heroSubcopy: '',
+    heroImages: [],
+    heroSwipeMs: 5000,
+    categories: DEFAULT_CATEGORIES,
+    categoryMenus: {},
+    adminWhatsApp: '',
+    newsletterCopy: '',
+    footerCopyright: '',
+  });
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [activeMenuCat, setActiveMenuCat] = useState('Women');
+  const [newSubItemName, setNewSubItemName] = useState('');
+
+  function toast(msg) {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? '' : prev)), 2600);
+  }
+
+  async function loadAll() {
+    const [pList, sObj, cList, oList, uList] = await Promise.all([
+      api.getProducts().catch(() => []),
+      api.getSettings().catch(() => ({})),
+      api.getCustomers().catch(() => []),
+      api.getOrders().catch(() => []),
+      api.getUploads().catch(() => []),
+    ]);
+    setProducts(pList);
+    setSettings(sObj);
+    setCustomers(cList);
+    setOrders(oList);
+    setUploads(uList);
+
+    const slides =
+      Array.isArray(sObj.heroImages) && sObj.heroImages.length
+        ? sObj.heroImages
+        : sObj.heroImage
+          ? [sObj.heroImage]
+          : [];
+    setSettingsForm({
+      brandName: sObj.brandName || '',
+      freeShippingThresholdUSD: sObj.freeShippingThresholdUSD ?? 2500,
+      logoUrl: sObj.logoUrl || '',
+      heroEyebrow: sObj.heroEyebrow || '',
+      heroCtaText: sObj.heroCtaText || '',
+      heroHeadline: sObj.heroHeadline || '',
+      heroSubcopy: sObj.heroSubcopy || '',
+      heroImages: slides,
+      heroSwipeMs: sObj.heroSwipeMs ?? 5000,
+      categories: Array.isArray(sObj.categories) ? sObj.categories : [],
+      categoryMenus: sObj.categoryMenus && typeof sObj.categoryMenus === 'object' ? sObj.categoryMenus : {},
+      adminWhatsApp: sObj.adminWhatsApp || '',
+      newsletterCopy: sObj.newsletterCopy || '',
+      footerCopyright: sObj.footerCopyright || '',
+    });
+  }
+
+  useEffect(() => {
+    document.title = 'Aditi Boutique — Studio CMS';
+    loadAll();
+  }, []);
+
+  function openProductModal(p = null) {
+    if (!p) {
+      setForm({
+        ...EMPTY_PRODUCT,
+        saleColor: settings.saleBadgeColor || '#DC2626',
+        colors: [{ name: 'Obsidian', hex: '#111111', images: ['', '', '', ''] }],
+      });
+      setModalOpen(true);
+      return;
+    }
+    const hasDiscount = Boolean(p.originalPrice && p.originalPrice > p.price);
+    const displayPrice = hasDiscount ? p.originalPrice : p.price;
+    const pct = hasDiscount ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100) : '';
+    setForm({
+      id: p.id,
+      title: p.title || '',
+      sku: p.sku || '',
+      price: Math.round(displayPrice),
+      discountPercent: pct,
+      saleLabel: p.saleLabel || '',
+      saleColor: p.saleColor || settings.saleBadgeColor || '#DC2626',
+      stock: p.stock ?? 15,
+      isNew: Boolean(p.isNew),
+      category: p.category || 'Outerwear',
+      subCategory: p.subCategory || '',
+      gender: p.gender || 'Women',
+      sizes: Array.isArray(p.sizes) && p.sizes.length ? p.sizes : ['S', 'M', 'L'],
+      colors:
+        Array.isArray(p.colors) && p.colors.length
+          ? p.colors.map(normalizeColorForModal)
+          : [{ name: 'Obsidian', hex: '#111111', images: ['', '', '', ''] }],
+      fabric: p.fabric || '',
+      description: p.description || '',
+    });
+    setModalOpen(true);
+  }
+
+  async function handleProductSubmit(e) {
+    e.preventDefault();
+    const cleanedColors = form.colors.map((c) => {
+      const imgs = (c.images || []).map((u) => u.trim()).filter(Boolean).slice(0, 4);
+      return {
+        name: (c.name || '').trim() || getColorNameFromHex(c.hex),
+        hex: /^#[0-9A-Fa-f]{6}$/.test(c.hex) ? c.hex : '#111111',
+        ...(imgs.length ? { image: imgs[0], images: imgs } : {}),
+      };
+    });
+    const existingProd = form.id ? products.find((p) => p.id === form.id) : null;
+    const firstColorImg = cleanedColors.find((c) => c.image)?.image || existingProd?.primaryImage || '';
+    const secondColorImg =
+      cleanedColors.find((c) => Array.isArray(c.images) && c.images[1])?.images[1] || firstColorImg;
+
+    if (!firstColorImg) {
+      toast('Please add at least one color photo');
+      return;
+    }
+
+    const basePrice = Number(form.price);
+    const pct = Math.min(95, Math.max(0, Number(form.discountPercent || 0)));
+    const finalPrice = pct > 0 ? Math.round(basePrice * (1 - pct / 100)) : basePrice;
+    const finalOriginal = pct > 0 ? basePrice : null;
+
+    const payload = {
+      title: form.title,
+      sku: form.sku,
+      price: finalPrice,
+      originalPrice: finalOriginal,
+      saleLabel: form.saleLabel.trim() || null,
+      saleColor: form.saleColor || '#DC2626',
+      stock: Number(form.stock || 0),
+      isNew: form.isNew,
+      category: form.category,
+      subCategory: (form.subCategory || '').trim(),
+      gender: form.gender,
+      primaryImage: firstColorImg,
+      secondaryImage: secondColorImg,
+      galleryImages: [],
+      sizes: form.sizes.length ? form.sizes : ['M'],
+      colors: cleanedColors.length ? cleanedColors : [{ name: 'Obsidian', hex: '#111111' }],
+      fabric: form.fabric,
+      description: form.description,
+    };
+
+    try {
+      if (form.id) {
+        await api.updateProduct(form.id, payload);
+        toast('Product updated');
+      } else {
+        await api.createProduct(payload);
+        toast('Product added');
+      }
+      setModalOpen(false);
+      loadAll();
+    } catch (err) {
+      toast(err.message || 'Save failed');
+    }
+  }
+
+  async function handleDeleteProduct(p) {
+    if (!window.confirm('Delete this product from the catalog?')) return;
+    try {
+      await api.deleteProduct(p.id);
+      const urls = new Set([p.primaryImage, p.secondaryImage, ...(p.galleryImages || [])]);
+      (p.colors || []).forEach((c) => {
+        if (c.image) urls.add(c.image);
+        (c.images || []).forEach((u) => urls.add(u));
+      });
+      await Promise.all(
+        Array.from(urls)
+          .filter((u) => typeof u === 'string' && u.startsWith('/uploads/'))
+          .map((u) => api.deleteUpload(u).catch(() => { }))
+      );
+      toast('Product deleted');
+      loadAll();
+    } catch (err) {
+      toast(err.message || 'Delete failed');
+    }
+  }
+
+  async function handleColorSlotUpload(colorIdx, slotIdx, file) {
+    if (!file) return;
+    const dataUrl = await fileToProductDataUrl(file, 900, 1200);
+    const data = await api.uploadImage(file.name, dataUrl);
+    if (data.ok && data.url) {
+      setForm((prev) => ({
+        ...prev,
+        colors: prev.colors.map((c, idx) => {
+          if (idx !== colorIdx) return c;
+          const nextImgs = [...c.images];
+          nextImgs[slotIdx] = data.url;
+          return { ...c, images: nextImgs };
+        }),
+      }));
+      toast('Color photo fitted to 900 × 1200 px & uploaded');
+    }
+  }
+
+  async function handleSettingsSubmit(e) {
+    e.preventDefault();
+    const cleanedSlides = settingsForm.heroImages.map((u) => u.trim()).filter(Boolean);
+    const cleanedCategories = settingsForm.categories
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const cleanedMenus = {};
+    Object.entries(settingsForm.categoryMenus || {}).forEach(([k, arr]) => {
+      const items = Array.isArray(arr) ? arr.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      if (items.length) cleanedMenus[k] = items;
+    });
+    const payload = {
+      brandName: settingsForm.brandName,
+      freeShippingThresholdUSD: Number(settingsForm.freeShippingThresholdUSD || 2500),
+      logoUrl: settingsForm.logoUrl,
+      heroEyebrow: settingsForm.heroEyebrow,
+      heroHeadline: settingsForm.heroHeadline,
+      heroSubcopy: settingsForm.heroSubcopy,
+      heroCtaText: settingsForm.heroCtaText,
+      heroImage: cleanedSlides[0] || '',
+      heroImages: cleanedSlides,
+      heroSwipeMs: Math.max(500, Number(settingsForm.heroSwipeMs || 5000)),
+      categories: cleanedCategories,
+      categoryMenus: cleanedMenus,
+      adminWhatsApp: settingsForm.adminWhatsApp,
+      newsletterCopy: settingsForm.newsletterCopy,
+      footerCopyright: settingsForm.footerCopyright,
+    };
+    try {
+      await api.saveSettings(payload);
+      toast('Website settings saved');
+      loadAll();
+    } catch (err) {
+      toast(err.message || 'Failed to save settings');
+    }
+  }
+
+  async function handleHeroSlidesUpload(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const uploaded = [];
+    for (const file of files) {
+      const dataUrl = await fileToDataUrl(file);
+      const data = await api.uploadImage(file.name, dataUrl);
+      if (data.ok && data.url) uploaded.push(data.url);
+    }
+    if (uploaded.length) {
+      setSettingsForm((prev) => ({
+        ...prev,
+        heroImages: [...prev.heroImages, ...uploaded],
+      }));
+      toast(`${uploaded.length} lookbook slide(s) uploaded`);
+    }
+  }
+
+  async function handleOrderStatus(order, status) {
+    try {
+      await api.updateOrderStatus(order.orderId, status);
+      toast(`Order #${order.orderId} marked ${status}`);
+      if (status === 'Confirmed') {
+        const clientPhone = (order.customerPhone || '').replace(/[^0-9]/g, '');
+        const itemsSummary = order.items.map((i) => `${i.qty}x ${i.title} (${i.size})`).join(', ');
+        const msg = [
+          'Aditi Boutique — Order Confirmed',
+          order.customerName ? `Hello ${order.customerName},` : 'Hello,',
+          `Your order #${order.orderId} has been confirmed!`,
+          `Items: ${itemsSummary}`,
+          `Total: ${formatINR(order.subtotalUSD)}`,
+          'Thank you for shopping with Aditi Boutique.',
+        ].join('\n');
+        const url = clientPhone
+          ? `https://wa.me/${clientPhone}?text=${encodeURIComponent(msg)}`
+          : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        window.open(url, '_blank', 'noopener');
+      }
+      loadAll();
+    } catch (err) {
+      toast(err.message || 'Order update failed');
+    }
+  }
+
+  function buildClientWhatsAppUrl(order) {
+    const clientPhone = (order.customerPhone || '').replace(/[^0-9]/g, '');
+    const itemsSummary = order.items.map((i) => `${i.qty}x ${i.title} (${i.size})`).join(', ');
+    const text = encodeURIComponent(
+      [
+        'Aditi Boutique — Order Confirmed',
+        order.customerName ? `Hello ${order.customerName},` : 'Hello,',
+        `Your order #${order.orderId} has been confirmed!`,
+        `Items: ${itemsSummary}`,
+        `Total: ${formatINR(order.subtotalUSD)}`,
+        'Thank you for shopping with Aditi Boutique.',
+      ].join('\n')
+    );
+    return clientPhone ? `https://wa.me/${clientPhone}?text=${text}` : `https://wa.me/?text=${text}`;
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 bg-white border-b border-[#E5E5E5] h-16">
+        <div className="max-w-[1440px] mx-auto h-full px-4 sm:px-6 lg:px-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <span className="heading-tight text-[14px] sm:text-[16px] font-semibold tracking-[0.14em] uppercase truncate">
+              Aditi Boutique
+            </span>
+            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider px-2 py-0.5 bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] text-[#666666] shrink-0">
+              Studio CMS
+            </span>
+          </div>
+          <a
+            href="/"
+            onClick={(e) => {
+              if (onNavigateStorefront) {
+                e.preventDefault();
+                onNavigateStorefront();
+              }
+            }}
+            className="h-9 sm:h-10 px-3 sm:px-4 border border-[#E5E5E5] hover:border-[#111111] text-[12px] sm:text-[13px] font-medium rounded-[2px] inline-flex items-center gap-1.5 sm:gap-2 shrink-0"
+          >
+            <span className="hidden sm:inline">View Storefront</span>
+            <span className="sm:hidden">Storefront</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </header>
+
+      {/* Tabs */}
+      <nav className="border-b border-[#E5E5E5] bg-[#F7F7F7]">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 flex items-center gap-2 overflow-x-auto no-scrollbar py-3">
+          {[
+            { id: 'products', label: 'Products' },
+            { id: 'settings', label: 'Website Settings' },
+            { id: 'clients', label: 'Clients (Excel)' },
+            { id: 'orders', label: 'Orders' },
+            { id: 'uploads', label: 'Uploaded Photos' },
+          ].map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`h-9 px-4 text-[13px] font-medium rounded-[2px] border shrink-0 ${active
+                  ? 'bg-[#000000] text-white border-[#000000]'
+                  : 'bg-white text-[#666666] border-[#E5E5E5] hover:text-[#111111]'
+                  }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-16 py-6 sm:py-8">
+        {/* Products Tab */}
+        {activeTab === 'products' && (
+          <section className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="heading-tight text-[22px] font-semibold">Products, Photos &amp; Pricing</h1>
+                <p className="text-[13px] text-[#666666] mt-0.5">
+                  Upload up to 4 photos per color, adjust INR prices, or add new garments to the storefront.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openProductModal(null)}
+                className="h-11 px-5 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px] inline-flex items-center gap-2 self-start"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add New Product</span>
+              </button>
+            </div>
+
+            {products.length === 0 ? (
+              <div className="py-14 text-center border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px]">
+                <p className="text-[15px] font-medium text-[#111111]">No products in database yet.</p>
+                <p className="text-[13px] text-[#666666] mt-1">Click "Add New Product" to create your first garment.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {products.map((p) => (
+                  <div key={p.id} className="border border-[#E5E5E5] rounded-[2px] bg-white overflow-hidden flex flex-col">
+                    <div className="aspect-[3/4] w-full bg-[#F7F7F7] relative overflow-hidden">
+                      <img src={p.primaryImage} alt={p.title} className="w-full h-full object-cover object-center" />
+                      {p.originalPrice && p.originalPrice > p.price ? (
+                        <span
+                          style={{ backgroundColor: p.saleColor || '#DC2626' }}
+                          className="absolute top-2.5 left-2.5 px-2 py-0.5 text-white text-[10px] uppercase tracking-wider font-medium rounded-[2px]"
+                        >
+                          {p.saleLabel || 'Sale'} · -{Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100)}%
+                        </span>
+                      ) : p.isNew ? (
+                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-white border border-[#E5E5E5] text-[10px] uppercase tracking-wider font-medium rounded-[2px]">
+                          New
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#666666]">
+                          <span>
+                            {p.gender} · {p.category}
+                          </span>
+                          <span className="tabular-nums">Stock: {p.stock ?? 0}</span>
+                        </div>
+                        <h3 className="text-[15px] font-medium text-[#111111] mt-1">{p.title}</h3>
+                        <div className="flex items-baseline gap-2 mt-1 tabular-nums">
+                          <span className="text-[15px] font-semibold">{formatINR(p.price)}</span>
+                          {p.originalPrice && (
+                            <span className="text-[12px] text-[#666666] line-through">{formatINR(p.originalPrice)}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center flex-wrap gap-1.5 mt-2">
+                          {(p.colors || []).map((c, idx) => (
+                            <span
+                              key={`${c.name}-${idx}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#E5E5E5] rounded-[2px] text-[11px] text-[#666666]"
+                              title={c.hex}
+                            >
+                              <span
+                                className="w-2.5 h-2.5 rounded-full border border-[#E5E5E5]"
+                                style={{ backgroundColor: c.hex }}
+                              />
+                              <span>{c.name}</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 mt-4 pt-3 border-t border-[#E5E5E5]">
+                        <button
+                          type="button"
+                          onClick={() => openProductModal(p)}
+                          className="flex-1 h-9 border border-[#E5E5E5] hover:border-[#111111] text-[12px] font-medium rounded-[2px]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(p)}
+                          className="h-9 px-3 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] text-[12px] font-medium rounded-[2px]"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Website Settings Tab */}
+        {activeTab === 'settings' && (
+          <section className="max-w-3xl space-y-6">
+            <div>
+              <h1 className="heading-tight text-[22px] font-semibold">Website &amp; Hero Customization</h1>
+              <p className="text-[13px] text-[#666666] mt-0.5">
+                Customize your brand name, logo, Lookbook auto-swipe gallery, shipping threshold, and footer.
+              </p>
+            </div>
+
+            <form onSubmit={handleSettingsSubmit} className="space-y-6 border border-[#E5E5E5] rounded-[2px] p-6 bg-white">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Brand Name</label>
+                  <input
+                    type="text"
+                    value={settingsForm.brandName}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, brandName: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Free Shipping Threshold (INR ₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={settingsForm.freeShippingThresholdUSD}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, freeShippingThresholdUSD: e.target.value })
+                    }
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Brand Logo URL (or Upload)</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={settingsForm.logoUrl}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, logoUrl: e.target.value })}
+                    className="flex-1 h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                  />
+                  <label className="h-11 px-4 border border-[#E5E5E5] hover:border-[#111111] rounded-[2px] inline-flex items-center gap-2 cursor-pointer text-[13px] font-medium bg-[#F7F7F7]">
+                    <Upload className="w-4 h-4" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await fileToDataUrl(file);
+                        const data = await api.uploadImage(file.name, dataUrl);
+                        if (data.ok) {
+                          setSettingsForm((prev) => ({ ...prev, logoUrl: data.url }));
+                          await api.saveSettings({ logoUrl: data.url });
+                          await loadAll();
+                          toast('Logo updated & previous logo removed');
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                {settingsForm.logoUrl && (
+                  <div className="mt-2.5 p-2 bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] inline-flex items-center gap-3">
+                    <img
+                      src={
+                        settingsForm.logoUrl.startsWith('Assets/')
+                          ? `/${settingsForm.logoUrl}`
+                          : settingsForm.logoUrl
+                      }
+                      alt="Brand Logo Preview"
+                      className="h-12 w-auto object-contain"
+                    />
+                    <span className="text-[11px] text-[#666666]">Current Logo Preview</span>
+                  </div>
+                )}
+              </div>
+
+              <hr className="border-[#E5E5E5]" />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Hero Eyebrow</label>
+                  <input
+                    type="text"
+                    value={settingsForm.heroEyebrow}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, heroEyebrow: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Hero CTA Button Text</label>
+                  <input
+                    type="text"
+                    value={settingsForm.heroCtaText}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, heroCtaText: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Hero Headline</label>
+                <input
+                  type="text"
+                  value={settingsForm.heroHeadline}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, heroHeadline: e.target.value })}
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Hero Subcopy</label>
+                <input
+                  type="text"
+                  value={settingsForm.heroSubcopy}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, heroSubcopy: e.target.value })}
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                />
+              </div>
+
+              <div className="p-4 border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#111111]">Lookbook Auto-Swipe Gallery</h3>
+                    <p className="text-[11px] text-[#666666]">
+                      Add multiple photos to swipe automatically in the hero Lookbook frame.
+                    </p>
+                    <p className="text-[11px] font-medium text-[#111111] mt-1">
+                      Recommended Photo Size: <span className="tabular-nums">960 × 1200 px</span> (or{' '}
+                      <span className="tabular-nums">1200 × 1500 px</span>) ·{' '}
+                      <span className="tabular-nums">4:5</span> Portrait Ratio (Min:{' '}
+                      <span className="tabular-nums">480 × 600 px</span>)
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="h-9 px-3 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer text-[12px] font-medium">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Slide(s)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          handleHeroSlidesUpload(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettingsForm((prev) => ({ ...prev, heroImages: [...prev.heroImages, ''] }))
+                      }
+                      className="h-9 px-3 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] text-[12px] font-medium"
+                    >
+                      + Add URL
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {settingsForm.heroImages.length === 0 ? (
+                    <p className="text-[12px] text-[#666666] py-2">
+                      No lookbook slides added yet. Click "+ Add URL" or "Upload Slide(s)".
+                    </p>
+                  ) : (
+                    settingsForm.heroImages.map((url, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2 p-2 bg-white border border-[#E5E5E5] rounded-[2px]"
+                      >
+                        <img
+                          src={url || ''}
+                          alt={`Slide ${idx + 1}`}
+                          className="w-10 h-12 object-cover bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] shrink-0"
+                        />
+                        <input
+                          type="text"
+                          value={url}
+                          placeholder="https://... or /uploads/..."
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              heroImages: prev.heroImages.map((u, i) => (i === idx ? val : u)),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 h-9 px-2.5 border border-[#E5E5E5] rounded-[2px] text-[12px]"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Remove slide"
+                          onClick={() =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              heroImages: prev.heroImages.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="w-9 h-9 flex items-center justify-center text-[#666666] hover:text-[#DC2626] rounded-[2px] shrink-0"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-[#E5E5E5] flex items-center justify-between gap-4">
+                  <label className="text-[12px] font-medium text-[#111111]">
+                    Swipe Interval (ms) <span className="text-[#666666] font-normal">— 5000 ms = 5 seconds</span>
+                  </label>
+                  <input
+                    type="number"
+                    min="500"
+                    step="100"
+                    value={settingsForm.heroSwipeMs}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, heroSwipeMs: e.target.value })}
+                    className="w-28 h-9 px-2.5 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px] tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <hr className="border-[#E5E5E5]" />
+
+              <div className="p-4 border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px] space-y-3">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-[#111111]">Product Categories</h3>
+                  <p className="text-[11px] text-[#666666]">
+                    Add, rename, or remove categories shown in the Product modal and Storefront filter bar.
+                  </p>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const name = newCategoryName.trim();
+                        if (!name) return;
+                        if (settingsForm.categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+                          toast('Category already exists');
+                          return;
+                        }
+                        setSettingsForm((prev) => ({ ...prev, categories: [...prev.categories, name] }));
+                        setNewCategoryName('');
+                      }
+                    }}
+                    placeholder="New category name (e.g. Dresses, Kurti, Sarees)"
+                    className="flex-1 h-9 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = newCategoryName.trim();
+                      if (!name) return;
+                      if (settingsForm.categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+                        toast('Category already exists');
+                        return;
+                      }
+                      setSettingsForm((prev) => ({ ...prev, categories: [...prev.categories, name] }));
+                      setNewCategoryName('');
+                    }}
+                    className="h-9 px-3.5 bg-[#000000] hover:bg-[#262626] text-white text-[12px] font-medium rounded-[2px] shrink-0"
+                  >
+                    + Add Category
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {settingsForm.categories.map((cat, idx) => (
+                    <div
+                      key={`${cat}-${idx}`}
+                      className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 h-8 bg-white border border-[#E5E5E5] rounded-[2px] text-[12px]"
+                    >
+                      <input
+                        type="text"
+                        value={cat}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            categories: prev.categories.map((item, i) => (i === idx ? val : item)),
+                          }));
+                        }}
+                        className="w-24 sm:w-28 bg-transparent text-[12px] font-medium focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove ${cat}`}
+                        onClick={() => {
+                          if (settingsForm.categories.length <= 1) {
+                            toast('At least one category is required');
+                            return;
+                          }
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            categories: prev.categories.filter((_, i) => i !== idx),
+                          }));
+                        }}
+                        className="w-5 h-5 flex items-center justify-center text-[#666666] hover:text-[#DC2626]"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Per-Category Hover Dropdown Items */}
+                <div className="pt-3 border-t border-[#E5E5E5] space-y-2.5">
+                  <div>
+                    <h4 className="text-[12px] font-semibold text-[#111111]">
+                      Hover Dropdown Items per Category
+                    </h4>
+                    <p className="text-[11px] text-[#666666]">
+                      Select a category below to add or edit items that appear when hovering over it on the storefront.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from(
+                      new Set([
+                        'All',
+                        'New Arrivals',
+                        'Women',
+                        'Men',
+                        ...settingsForm.categories.map((c) => c.trim()).filter(Boolean),
+                      ])
+                    ).map((cat) => {
+                      const count = (settingsForm.categoryMenus?.[cat] || []).length;
+                      const isSelected = activeMenuCat === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setActiveMenuCat(cat)}
+                          className={`h-8 px-2.5 text-[12px] font-medium rounded-[2px] border inline-flex items-center gap-1.5 ${
+                            isSelected
+                              ? 'bg-[#111111] text-white border-[#111111]'
+                              : 'bg-white text-[#111111] border-[#E5E5E5] hover:border-[#111111]'
+                          }`}
+                        >
+                          <span>{cat}</span>
+                          {count > 0 && (
+                            <span
+                              className={`text-[10px] px-1 rounded-full tabular-nums ${
+                                isSelected ? 'bg-white/20 text-white' : 'bg-[#F7F7F7] text-[#666666]'
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newSubItemName}
+                      onChange={(e) => setNewSubItemName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const sub = newSubItemName.trim();
+                          if (!sub) return;
+                          setSettingsForm((prev) => {
+                            const existing = prev.categoryMenus?.[activeMenuCat] || [];
+                            if (existing.some((x) => x.toLowerCase() === sub.toLowerCase())) return prev;
+                            return {
+                              ...prev,
+                              categoryMenus: {
+                                ...(prev.categoryMenus || {}),
+                                [activeMenuCat]: [...existing, sub],
+                              },
+                            };
+                          });
+                          setNewSubItemName('');
+                        }
+                      }}
+                      placeholder={`Add dropdown item under "${activeMenuCat}"...`}
+                      className="flex-1 h-9 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sub = newSubItemName.trim();
+                        if (!sub) return;
+                        setSettingsForm((prev) => {
+                          const existing = prev.categoryMenus?.[activeMenuCat] || [];
+                          if (existing.some((x) => x.toLowerCase() === sub.toLowerCase())) {
+                            toast('Item already exists');
+                            return prev;
+                          }
+                          return {
+                            ...prev,
+                            categoryMenus: {
+                              ...(prev.categoryMenus || {}),
+                              [activeMenuCat]: [...existing, sub],
+                            },
+                          };
+                        });
+                        setNewSubItemName('');
+                      }}
+                      className="h-9 px-3 bg-[#000000] hover:bg-[#262626] text-white text-[12px] font-medium rounded-[2px] shrink-0"
+                    >
+                      + Add Item
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(settingsForm.categoryMenus?.[activeMenuCat] || []).length === 0 ? (
+                      <p className="text-[11px] text-[#666666]">
+                        No dropdown items for "{activeMenuCat}" yet.
+                      </p>
+                    ) : (
+                      (settingsForm.categoryMenus?.[activeMenuCat] || []).map((sub, sIdx) => (
+                        <div
+                          key={`${sub}-${sIdx}`}
+                          className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 h-7 bg-white border border-[#E5E5E5] rounded-[2px] text-[12px]"
+                        >
+                          <input
+                            type="text"
+                            value={sub}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSettingsForm((prev) => ({
+                                ...prev,
+                                categoryMenus: {
+                                  ...(prev.categoryMenus || {}),
+                                  [activeMenuCat]: (prev.categoryMenus?.[activeMenuCat] || []).map((it, i) =>
+                                    i === sIdx ? val : it
+                                  ),
+                                },
+                              }));
+                            }}
+                            className="w-24 bg-transparent text-[12px] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Remove ${sub}`}
+                            onClick={() => {
+                              setSettingsForm((prev) => ({
+                                ...prev,
+                                categoryMenus: {
+                                  ...(prev.categoryMenus || {}),
+                                  [activeMenuCat]: (prev.categoryMenus?.[activeMenuCat] || []).filter(
+                                    (_, i) => i !== sIdx
+                                  ),
+                                },
+                              }));
+                            }}
+                            className="w-4 h-4 flex items-center justify-center text-[#666666] hover:text-[#DC2626]"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <hr className="border-[#E5E5E5]" />
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">
+                  Admin WhatsApp Number (with country code, e.g. 919876543210)
+                </label>
+                <input
+                  type="tel"
+                  placeholder="919876543210"
+                  value={settingsForm.adminWhatsApp}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, adminWhatsApp: e.target.value })}
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Footer Newsletter Copy</label>
+                <input
+                  type="text"
+                  value={settingsForm.newsletterCopy}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, newsletterCopy: e.target.value })}
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Footer Copyright</label>
+                <input
+                  type="text"
+                  value={settingsForm.footerCopyright}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, footerCopyright: e.target.value })}
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="h-11 px-6 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px]"
+              >
+                Save Website Settings
+              </button>
+            </form>
+          </section>
+        )}
+
+        {/* Clients Tab */}
+        {activeTab === 'clients' && (
+          <section className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="heading-tight text-[22px] font-semibold">Registered Clients &amp; Excel Database</h1>
+                <p className="text-[13px] text-[#666666] mt-0.5">
+                  All client signups sync to <code>data/Aditi_Boutique_Clients.xlsx</code>.
+                </p>
+              </div>
+              <a
+                href="/api/customers/export.xlsx"
+                download="Aditi_Boutique_Clients.xlsx"
+                className="h-11 px-5 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px] inline-flex items-center gap-2 self-start"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Excel (.xlsx)</span>
+              </a>
+            </div>
+
+            <div className="border border-[#E5E5E5] rounded-[2px] overflow-x-auto bg-white">
+              <table className="w-full min-w-[640px] text-left border-collapse text-[13px]">
+                <thead className="bg-[#F7F7F7] border-b border-[#E5E5E5] text-[11px] uppercase tracking-wider text-[#666666]">
+                  <tr>
+                    <th className="py-3 px-4">ID</th>
+                    <th className="py-3 px-4">Full Name</th>
+                    <th className="py-3 px-4">Email</th>
+                    <th className="py-3 px-4">Phone</th>
+                    <th className="py-3 px-4">City / Address</th>
+                    <th className="py-3 px-4">Last Login</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5E5E5]">
+                  {customers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-[#666666]">
+                        No registered clients yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    customers.map((c) => (
+                      <tr key={c.customerId}>
+                        <td className="py-3 px-4 tabular-nums font-medium">{c.customerId}</td>
+                        <td className="py-3 px-4">{c.fullName}</td>
+                        <td className="py-3 px-4">{c.email}</td>
+                        <td className="py-3 px-4 tabular-nums">{c.phone}</td>
+                        <td className="py-3 px-4">{c.address}</td>
+                        <td className="py-3 px-4 text-[#666666] tabular-nums">
+                          {new Date(c.lastLoginAt).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* Orders Tab */}
+        {activeTab === 'orders' && (
+          <section className="space-y-6">
+            <div>
+              <h1 className="heading-tight text-[22px] font-semibold">Orders</h1>
+              <p className="text-[13px] text-[#666666] mt-0.5">
+                All orders placed on the storefront.
+              </p>
+            </div>
+            <div className="space-y-3">
+              {orders.length === 0 ? (
+                <p className="py-8 text-center text-[#666666] border border-[#E5E5E5] rounded-[2px]">
+                  No orders placed yet.
+                </p>
+              ) : (
+                orders
+                  .slice()
+                  .reverse()
+                  .map((o) => {
+                    const isPending = o.status === 'Pending Confirmation';
+                    const isConfirmed = o.status === 'Confirmed';
+                    const statusColor = isConfirmed
+                      ? 'text-[#16A34A]'
+                      : isPending
+                        ? 'text-[#D97706]'
+                        : 'text-[#DC2626]';
+                    return (
+                      <div
+                        key={o.orderId}
+                        className="p-4 border border-[#E5E5E5] rounded-[2px] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold tabular-nums">#{o.orderId}</span>
+                            <span className={`text-[11px] font-medium uppercase tracking-wider ${statusColor}`}>
+                              {o.status}
+                            </span>
+                            <span className="text-[12px] text-[#666666]">
+                              {new Date(o.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                          {(o.customerEmail || o.customerPhone) && (
+                            <p className="text-[12px] text-[#666666] mt-0.5">
+                              Client: {[o.customerName, o.customerEmail, o.customerPhone].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                          <p className="text-[13px] text-[#111111] mt-1">
+                            {o.items.map((i) => `${i.qty}× ${i.title} (${i.size})`).join(', ')}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap shrink-0">
+                          <span className="font-semibold tabular-nums text-[15px] mr-1">
+                            {formatINR(o.subtotalUSD)}
+                          </span>
+                          {isConfirmed && (
+                            <a
+                              href={buildClientWhatsAppUrl(o)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="h-9 px-3 border border-[#16A34A] text-[#16A34A] hover:bg-[#16A34A] hover:text-white text-[12px] font-medium rounded-[2px] inline-flex items-center gap-1.5"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Client WhatsApp</span>
+                            </a>
+                          )}
+                          {isPending && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOrderStatus(o, 'Confirmed')}
+                                className="h-9 px-3.5 bg-[#000000] hover:bg-[#262626] text-white text-[12px] font-medium rounded-[2px]"
+                              >
+                                Confirm &amp; WhatsApp
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOrderStatus(o, 'Cancelled')}
+                                className="h-9 px-3 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] text-[12px] font-medium rounded-[2px]"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Uploaded Photos Tab */}
+        {activeTab === 'uploads' && (
+          <section className="space-y-6">
+            <div>
+              <h1 className="heading-tight text-[22px] font-semibold">Uploaded Photos</h1>
+              <p className="text-[13px] text-[#666666] mt-0.5">
+                All images uploaded to <code>/uploads/</code>. Delete unused photos or copy their URLs.
+              </p>
+            </div>
+            {uploads.length === 0 ? (
+              <p className="py-12 text-center text-[#666666] border border-[#E5E5E5] rounded-[2px]">
+                No uploaded photos yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {uploads.map((u) => (
+                  <div
+                    key={u.url}
+                    className="border border-[#E5E5E5] rounded-[2px] bg-white overflow-hidden flex flex-col"
+                  >
+                    <div className="relative bg-[#F7F7F7]">
+                      <img src={u.url} alt={u.filename} className="aspect-[3/4] w-full object-cover" />
+                    </div>
+                    <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                      <div>
+                        <p className="text-[12px] font-medium text-[#111111] truncate" title={u.filename}>
+                          {u.filename}
+                        </p>
+                        <p className="text-[11px] text-[#666666] tabular-nums">{u.sizeKB} KB</p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(u.url);
+                            } catch { }
+                            toast('Photo URL copied');
+                          }}
+                          className="flex-1 h-8 border border-[#E5E5E5] hover:border-[#111111] text-[11px] font-medium rounded-[2px]"
+                        >
+                          Copy URL
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Delete photo"
+                          onClick={async () => {
+                            await api.deleteUpload(u.url);
+                            toast('Uploaded photo deleted');
+                            loadAll();
+                          }}
+                          className="w-8 h-8 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] flex items-center justify-center rounded-[2px]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      {/* Add / Edit Product Modal */}
+      {modalOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div onClick={() => setModalOpen(false)} className="fixed inset-0 bg-black/40" />
+          <div className="relative z-10 w-full max-w-2xl bg-white border border-[#E5E5E5] rounded-t-[4px] sm:rounded-[2px] p-4 sm:p-6 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="heading-tight text-[18px] font-semibold">
+                {form.id ? 'Edit Product' : 'Add New Product'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="w-9 h-9 flex items-center justify-center hover:bg-[#F7F7F7] rounded-[2px]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleProductSubmit} className="space-y-4 text-[13px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Product Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">SKU</label>
+                  <input
+                    type="text"
+                    value={form.sku}
+                    onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                    placeholder="AB-OUT-013"
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Price (INR ₹)</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={form.price}
+                    onChange={(e) => setForm({ ...form, price: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Stock Qty</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.stock}
+                    onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] tabular-nums"
+                  />
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-[13px] font-medium">
+                    <input
+                      type="checkbox"
+                      checked={form.isNew}
+                      onChange={(e) => setForm({ ...form, isNew: e.target.checked })}
+                      className="w-4 h-4 accent-black"
+                    />
+                    <span>Mark as New</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Sale & Discount Customization */}
+              <div className="p-3.5 border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px] space-y-2.5">
+                <span className="block text-[12px] font-semibold text-[#111111]">
+                  Sale &amp; Discount Customization
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">Discount (%)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="95"
+                      placeholder="e.g. 20"
+                      value={form.discountPercent}
+                      onChange={(e) => setForm({ ...form, discountPercent: e.target.value })}
+                      className="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] tabular-nums text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">Sale Badge Label</label>
+                    <input
+                      type="text"
+                      placeholder="Sale"
+                      value={form.saleLabel}
+                      onChange={(e) => setForm({ ...form, saleLabel: e.target.value })}
+                      className="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">Sale Badge Color</label>
+                    <div className="flex items-center gap-2 h-10 px-2.5 border border-[#E5E5E5] bg-white rounded-[2px]">
+                      <input
+                        type="color"
+                        value={form.saleColor}
+                        onChange={(e) => setForm({ ...form, saleColor: e.target.value })}
+                        className="w-7 h-7 border-0 p-0 bg-transparent cursor-pointer"
+                      />
+                      <span className="text-[12px] font-mono text-[#666666] uppercase">
+                        {form.saleColor}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Category</label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] bg-white"
+                  >
+                    {Array.from(
+                      new Set([
+                        ...(Array.isArray(settings.categories) && settings.categories.length
+                          ? settings.categories
+                          : DEFAULT_CATEGORIES),
+                        ...(form.category ? [form.category] : []),
+                      ])
+                    ).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Gender</label>
+                  <select
+                    value={form.gender}
+                    onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] bg-white"
+                  >
+                    <option>Women</option>
+                    <option>Men</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">
+                  Dropdown Sub-Category <span className="text-[#666666] font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  list="pm-subcategories-list"
+                  value={form.subCategory}
+                  onChange={(e) => setForm({ ...form, subCategory: e.target.value })}
+                  placeholder="e.g. Dresses, Shirts, Blazers"
+                  className="w-full h-10 px-3 border border-[#E5E5E5] rounded-[2px] text-[13px]"
+                />
+                <datalist id="pm-subcategories-list">
+                  {Array.from(
+                    new Set(
+                      Object.values(settings.categoryMenus || {})
+                        .flat()
+                        .filter(Boolean)
+                    )
+                  ).map((sub) => (
+                    <option key={sub} value={sub} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <span className="block text-[12px] font-medium mb-1.5">Available Sizes</span>
+                <div className="flex flex-wrap gap-2">
+                  {ALL_SIZES.map((s) => (
+                    <label
+                      key={s}
+                      className="inline-flex items-center gap-1.5 px-3 h-9 border border-[#E5E5E5] rounded-[2px] cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.sizes.includes(s)}
+                        onChange={(e) => {
+                          setForm((prev) => ({
+                            ...prev,
+                            sizes: e.target.checked
+                              ? [...prev.sizes, s]
+                              : prev.sizes.filter((x) => x !== s),
+                          }));
+                        }}
+                        className="accent-black"
+                      />
+                      <span>{s}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Color Choices (4 photos per color) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <div>
+                    <span className="block text-[12px] font-medium">
+                      Color Choices &amp; 4 Photos per Color (900 × 1200 px)
+                    </span>
+                    <span className="text-[11px] text-[#666666]">
+                      Pick a color hex to auto-fill the name, and upload up to 4 photos per color.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        colors: [
+                          ...prev.colors,
+                          { name: 'Camel', hex: '#C2A382', images: ['', '', '', ''] },
+                        ],
+                      }))
+                    }
+                    className="h-7 px-2.5 border border-[#E5E5E5] hover:border-[#111111] text-[11px] font-medium rounded-[2px] inline-flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Color</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {form.colors.map((c, cIdx) => (
+                    <div
+                      key={cIdx}
+                      className="flex flex-col gap-2 p-2.5 border border-[#E5E5E5] rounded-[2px] bg-[#F7F7F7]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={c.hex}
+                          onChange={(e) => {
+                            const hex = e.target.value.toUpperCase();
+                            setForm((prev) => ({
+                              ...prev,
+                              colors: prev.colors.map((item, i) =>
+                                i === cIdx ? { ...item, hex, name: getColorNameFromHex(hex) } : item
+                              ),
+                            }));
+                          }}
+                          className="w-8 h-8 p-0 border border-[#E5E5E5] rounded-[2px] cursor-pointer bg-white shrink-0"
+                        />
+                        <input
+                          type="text"
+                          value={c.hex}
+                          maxLength={7}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setForm((prev) => ({
+                              ...prev,
+                              colors: prev.colors.map((item, i) => {
+                                if (i !== cIdx) return item;
+                                return /^#[0-9A-Fa-f]{6}$/.test(val.trim())
+                                  ? { ...item, hex: val.trim(), name: getColorNameFromHex(val.trim()) }
+                                  : { ...item, hex: val };
+                              }),
+                            }));
+                          }}
+                          className="w-24 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px] font-mono uppercase shrink-0"
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={c.name}
+                          placeholder="Color name"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setForm((prev) => ({
+                              ...prev,
+                              colors: prev.colors.map((item, i) =>
+                                i === cIdx ? { ...item, name: val } : item
+                              ),
+                            }));
+                          }}
+                          className="flex-1 min-w-0 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px]"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Remove color"
+                          onClick={() => {
+                            if (form.colors.length <= 1) {
+                              toast('At least one color is required');
+                              return;
+                            }
+                            setForm((prev) => ({
+                              ...prev,
+                              colors: prev.colors.filter((_, i) => i !== cIdx),
+                            }));
+                          }}
+                          className="w-8 h-8 flex items-center justify-center text-[#666666] hover:text-[#DC2626] rounded-[2px] shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {[0, 1, 2, 3].map((sIdx) => {
+                          const url = c.images?.[sIdx] || '';
+                          return (
+                            <div key={sIdx} className="flex items-center gap-1.5">
+                              <img
+                                src={url}
+                                alt={`Color ${cIdx + 1} photo ${sIdx + 1}`}
+                                className="w-6 h-8 object-cover bg-white border border-[#E5E5E5] rounded-[2px] shrink-0"
+                              />
+                              <input
+                                type="text"
+                                value={url}
+                                placeholder={`Photo ${sIdx + 1} URL or Upload`}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    colors: prev.colors.map((item, i) => {
+                                      if (i !== cIdx) return item;
+                                      const nextImgs = [...item.images];
+                                      nextImgs[sIdx] = val;
+                                      return { ...item, images: nextImgs };
+                                    }),
+                                  }));
+                                }}
+                                className="flex-1 min-w-0 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[11px]"
+                              />
+                              <label className="h-8 px-2 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1 cursor-pointer text-[11px] font-medium shrink-0">
+                                <Upload className="w-3 h-3" />
+                                <span>Upload</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    handleColorSlotUpload(cIdx, sIdx, e.target.files?.[0]);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Fabric &amp; Care</label>
+                <input
+                  type="text"
+                  value={form.fabric}
+                  onChange={(e) => setForm({ ...form, fabric: e.target.value })}
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Description</label>
+                <textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="w-full p-3 border border-[#E5E5E5] rounded-[2px]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-11 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px]"
+              >
+                Save Product
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toastMsg && (
+        <div className="toast-animate fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 bg-[#111111] text-white text-[13px] font-medium rounded-[2px] flex items-center gap-2">
+          <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+    </div>
+  );
+}

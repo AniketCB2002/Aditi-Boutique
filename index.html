@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aditi Boutique — Modern Editorial Apparel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              bg: '#FFFFFF',
+              surface: '#F7F7F7',
+              ink: '#111111',
+              muted: '#666666',
+              border: '#E5E5E5',
+              cta: '#000000',
+              ctaHover: '#262626',
+              success: '#16A34A',
+              sale: '#DC2626',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: #FFFFFF;
+      color: #111111;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .heading-tight {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .editorial-transition {
+      transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .lookbook-track {
+      transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform;
+    }
+
+    .lookbook-slide img {
+      opacity: 0.45;
+      transform: scale(1.04);
+      transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1), opacity 700ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .lookbook-slide.is-active img {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    @keyframes heroRevealUp {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .hero-reveal {
+      opacity: 0;
+      animation: heroRevealUp 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .hero-delay-1 { animation-delay: 80ms; }
+    .hero-delay-2 { animation-delay: 160ms; }
+    .hero-delay-3 { animation-delay: 240ms; }
+    .hero-delay-4 { animation-delay: 320ms; }
+
+    .product-card {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 550ms cubic-bezier(0.16, 1, 0.3, 1), transform 550ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .product-card.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @keyframes toastSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    .toast-animate {
+      animation: toastSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    *:focus-visible {
+      outline: 2px solid #000000;
+      outline-offset: 2px;
+    }
+
+    @media (hover: hover) {
+      .quick-add-bar {
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 200ms var(--ease-editorial), transform 200ms var(--ease-editorial);
+      }
+      .product-card:hover .quick-add-bar,
+      .product-card:focus-within .quick-add-bar {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hero-reveal,
+      .product-card,
+      .toast-animate {
+        animation: none !important;
+        transition: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-white text-[#111111] antialiased selection:bg-black selection:text-white">
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+
+</html>
