@@ -374,21 +374,21 @@ export default function Storefront({ onNavigateAdmin }) {
           {/* Add Logo Image */}
           <div className="flex justify-center">
             <a href="/" aria-label={siteSettings.brandName || 'Aditi Boutique Home'} className="inline-flex items-center justify-center shrink-0">
-              {siteSettings.logoUrl ? (
-                <img
-                  src={
-                    siteSettings.logoUrl.startsWith('Assets/')
+              <img
+                src={
+                  siteSettings.logoUrl
+                    ? siteSettings.logoUrl.startsWith('Assets/')
                       ? `/${siteSettings.logoUrl}`
                       : siteSettings.logoUrl
-                  }
-                  alt={siteSettings.brandName || 'Aditi Boutique'}
-                  className="h-14 sm:h-16 md:h-[56px] w-auto max-w-[100px] sm:max-w-[150px] object-contain"
-                />
-              ) : (
-                <span className="heading-tight text-[15px] sm:text-[17px] font-semibold tracking-[0.14em] uppercase text-[#111111]">
-                  {siteSettings.brandName || ''}
-                </span>
-              )}
+                    : '/Assets/Brand Logo.png'
+                }
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/Assets/Brand Logo.png';
+                }}
+                alt={siteSettings.brandName || 'Aditi Boutique'}
+                className="h-14 sm:h-16 md:h-[56px] w-auto max-w-[100px] sm:max-w-[150px] object-contain"
+              />
             </a>
           </div>
 

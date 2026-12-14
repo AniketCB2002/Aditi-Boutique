@@ -16,7 +16,7 @@ const EXCEL_FILE = path.join(DATA_DIR, 'Aditi_Boutique_Clients.xlsx');
 
 const SEED_SETTINGS = {
   brandName: 'Aditi Boutique',
-  logoUrl: '',
+  logoUrl: '/public/Assets/Brand Logo.png',
   heroEyebrow: 'Autumn / Winter 2026',
   heroHeadline: 'Architectural Form, Quietly Tailored.',
   heroSubcopy: 'Precision-cut outerwear and fine-gauge knitwear crafted from natural fibers.',
@@ -400,12 +400,6 @@ function deleteLocalUpload(url) {
     const clean = String(url || '').trim();
     if (clean.startsWith('/uploads/')) {
       const filePath = path.join(UPLOADS_DIR, path.basename(clean));
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-      return;
-    }
-    if (clean.startsWith('Assets/') || clean.startsWith('/Assets/')) {
-      const assetsDir = path.join(__dirname, 'Assets');
-      const filePath = path.join(assetsDir, path.basename(clean));
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     }
   } catch {
