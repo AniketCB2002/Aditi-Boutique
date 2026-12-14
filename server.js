@@ -708,5 +708,13 @@ app.get('*', (req, res, next) => {
 
 app.listen(PORT, () => {
   ensureStorage();
+  if (!fs.existsSync(DIST_INDEX)) {
+    try {
+      console.log('dist/index.html missing — building React bundle...');
+      require('child_process').execSync('npm run build', { stdio: 'inherit' });
+    } catch (err) {
+      console.error('Auto-build failed:', err.message);
+    }
+  }
   console.log(`Aditi Boutique backend running at http://localhost:${PORT}`);
 });
