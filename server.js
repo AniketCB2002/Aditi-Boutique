@@ -7,9 +7,11 @@ const XLSX = require('xlsx');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const DATA_DIR = path.join(__dirname, 'data');
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+const DATA_DIR = IS_VERCEL ? '/tmp/aditi-data' : path.join(__dirname, 'data');
+const UPLOADS_DIR = IS_VERCEL ? '/tmp/aditi-uploads' : path.join(__dirname, 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'database.json');
+const SEED_DB_FILE = path.join(__dirname, 'data', 'database.json');
 const EXCEL_FILE = path.join(DATA_DIR, 'Aditi_Boutique_Clients.xlsx');
 
 const SEED_SETTINGS = {
@@ -291,6 +293,10 @@ function ensureStorage() {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_FILE)) {
+    if (IS_VERCEL && fs.existsSync(SEED_DB_FILE)) {
+      fs.copyFileSync(SEED_DB_FILE, DB_FILE);
+      return;
+    }
     const initialData = {
       settings: SEED_SETTINGS,
       products: [],
@@ -706,15 +712,19 @@ app.get('*', (req, res, next) => {
   return res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.listen(PORT, () => {
-  ensureStorage();
-  if (!fs.existsSync(DIST_INDEX)) {
-    try {
-      console.log('dist/index.html missing — building React bundle...');
-      require('child_process').execSync('npm run build', { stdio: 'inherit' });
-    } catch (err) {
-      console.error('Auto-build failed:', err.message);
+if (require.main === module) {
+  app.listen(PORT, () => {
+    ensureStorage();
+    if (!fs.existsSync(DIST_INDEX)) {
+      try {
+        console.log('dist/index.html missing — building React bundle...');
+        require('child_process').execSync('npm run build', { stdio: 'inherit' });
+      } catch (err) {
+        console.error('Auto-build failed:', err.message);
+      }
     }
-  }
-  console.log(`Aditi Boutique backend running at http://localhost:${PORT}`);
-});
+    console.log(`Aditi Boutique backend running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
