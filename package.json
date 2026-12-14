@@ -7,7 +7,6 @@
     "start": "node server.js",
     "dev": "vite",
     "build": "vite build",
-    "postinstall": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
