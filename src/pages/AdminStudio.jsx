@@ -251,19 +251,26 @@ export default function AdminStudio({ onNavigateStorefront }) {
 
   async function handleColorSlotUpload(colorIdx, slotIdx, file) {
     if (!file) return;
-    const dataUrl = await fileToProductDataUrl(file, 900, 1200);
-    const data = await api.uploadImage(file.name, dataUrl);
-    if (data.ok && data.url) {
-      setForm((prev) => ({
-        ...prev,
-        colors: prev.colors.map((c, idx) => {
-          if (idx !== colorIdx) return c;
-          const nextImgs = [...c.images];
-          nextImgs[slotIdx] = data.url;
-          return { ...c, images: nextImgs };
-        }),
-      }));
-      toast('Color photo fitted to 900 × 1200 px & uploaded');
+    try {
+      const dataUrl = await fileToProductDataUrl(file, 900, 1200);
+      const data = await api.uploadImage(file.name, dataUrl);
+      if (data.ok && data.url) {
+        setForm((prev) => ({
+          ...prev,
+          colors: prev.colors.map((c, idx) => {
+            if (idx !== colorIdx) return c;
+            const nextImgs = [...c.images];
+            nextImgs[slotIdx] = data.url;
+            return { ...c, images: nextImgs };
+          }),
+        }));
+        api.getUploads().then(setUploads).catch(() => {});
+        toast('Color photo fitted to 900 × 1200 px & uploaded');
+      } else {
+        toast('Photo upload failed');
+      }
+    } catch (err) {
+      toast(err.message || 'Photo upload failed');
     }
   }
 
@@ -1573,11 +1580,15 @@ export default function AdminStudio({ onNavigateStorefront }) {
                           const url = c.images?.[sIdx] || '';
                           return (
                             <div key={sIdx} className="flex items-center gap-1.5">
-                              <img
-                                src={url}
-                                alt={`Color ${cIdx + 1} photo ${sIdx + 1}`}
-                                className="w-6 h-8 object-cover bg-white border border-[#E5E5E5] rounded-[2px] shrink-0"
-                              />
+                              {url ? (
+                                <img
+                                  src={url}
+                                  alt={`Color ${cIdx + 1} photo ${sIdx + 1}`}
+                                  className="w-6 h-8 object-cover bg-white border border-[#E5E5E5] rounded-[2px] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-6 h-8 bg-white border border-[#E5E5E5] rounded-[2px] shrink-0" />
+                              )}
                               <input
                                 type="text"
                                 value={url}
