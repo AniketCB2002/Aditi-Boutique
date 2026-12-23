@@ -1,14 +1,3 @@
-export const CATEGORY_PILLS = [
-  'All',
-  'New Arrivals',
-  'Women',
-  'Men',
-  'Outerwear',
-  'Knitwear',
-  'Tailoring',
-  'Accessories',
-];
-
 export const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 
 export const COLOR_FILTERS = [

@@ -1,7 +1,29 @@
+const ADMIN_TOKEN_KEY = 'ab_admin_token';
+
+export function getAdminToken() {
+  try {
+    return localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAdminToken(token) {
+  try {
+    if (token) localStorage.setItem(ADMIN_TOKEN_KEY, token);
+    else localStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch {}
+}
+
 async function apiFetch(url, options = {}) {
+  const token = getAdminToken();
   const res = await fetch(url, {
     cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
     ...options,
   });
   const data = await res.json().catch(() => ({}));
@@ -12,6 +34,18 @@ async function apiFetch(url, options = {}) {
 }
 
 export const api = {
+  adminLogin: (username, password) =>
+    apiFetch('/api/admin/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  adminRegister: (payload) =>
+    apiFetch('/api/admin/register', { method: 'POST', body: JSON.stringify(payload) }),
+  adminForgotPassword: (payload) =>
+    apiFetch('/api/admin/forgot-password', { method: 'POST', body: JSON.stringify(payload) }),
+  adminVerify: () => apiFetch('/api/admin/verify'),
+  adminChangePassword: (currentPassword, newPassword) =>
+    apiFetch('/api/admin/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
   getProducts: () => apiFetch('/api/products').then((d) => d.products || []),
   createProduct: (payload) => apiFetch('/api/products', { method: 'POST', body: JSON.stringify(payload) }),
   updateProduct: (id, payload) => apiFetch(`/api/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }),

@@ -3,13 +3,17 @@ import {
   Check,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
+  Lock,
+  LogOut,
   Plus,
   Send,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, getAdminToken, setAdminToken } from '../lib/api';
 import {
   ALL_SIZES,
   fileToDataUrl,
@@ -49,6 +53,17 @@ function normalizeColorForModal(c) {
 }
 
 export default function AdminStudio({ onNavigateStorefront }) {
+  const [adminUser, setAdminUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authMode, setAuthMode] = useState('login');
+  const [loginForm, setLoginForm] = useState({ username: 'admin', password: '' });
+  const [registerForm, setRegisterForm] = useState({ username: '', email: '', password: '', studioKey: '' });
+  const [forgotForm, setForgotForm] = useState({ usernameOrEmail: '', studioKey: '', newPassword: '' });
+  const [showPass, setShowPass] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [loginSuccess, setLoginSuccess] = useState('');
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
+
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [settings, setSettings] = useState({});
@@ -72,6 +87,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
     heroSubcopy: '',
     heroImages: [],
     heroSwipeMs: 5000,
+    builtinCategories: ['All', 'New Arrivals', 'Women', 'Men'],
     categories: DEFAULT_CATEGORIES,
     categoryMenus: {},
     adminWhatsApp: '',
@@ -81,6 +97,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [activeMenuCat, setActiveMenuCat] = useState('Women');
   const [newSubItemName, setNewSubItemName] = useState('');
+  const [nestedInputByIdx, setNestedInputByIdx] = useState({});
 
   function toast(msg) {
     setToastMsg(msg);
@@ -107,6 +124,15 @@ export default function AdminStudio({ onNavigateStorefront }) {
         : sObj.heroImage
           ? [sObj.heroImage]
           : [];
+    const hasSavedCats = Array.isArray(sObj.categories);
+    const productCats = (Array.isArray(pList) ? pList : [])
+      .map((p) => String(p?.category || '').trim())
+      .filter(Boolean);
+    const mergedCategories = hasSavedCats
+      ? sObj.categories.filter(Boolean)
+      : Array.from(
+        new Set(['Outerwear', 'Knitwear', 'Tailoring', 'Accessories', ...productCats])
+      ).filter((c) => c && !['All', 'New Arrivals', 'Women', 'Men', 'Collections'].includes(c));
     setSettingsForm({
       brandName: sObj.brandName || '',
       freeShippingThresholdUSD: sObj.freeShippingThresholdUSD ?? 2500,
@@ -117,7 +143,10 @@ export default function AdminStudio({ onNavigateStorefront }) {
       heroSubcopy: sObj.heroSubcopy || '',
       heroImages: slides,
       heroSwipeMs: sObj.heroSwipeMs ?? 5000,
-      categories: Array.isArray(sObj.categories) ? sObj.categories : [],
+      builtinCategories: Array.isArray(sObj.builtinCategories)
+        ? sObj.builtinCategories
+        : ['All', 'New Arrivals', 'Women', 'Men'],
+      categories: mergedCategories,
       categoryMenus: sObj.categoryMenus && typeof sObj.categoryMenus === 'object' ? sObj.categoryMenus : {},
       adminWhatsApp: sObj.adminWhatsApp || '',
       newsletterCopy: sObj.newsletterCopy || '',
@@ -127,8 +156,92 @@ export default function AdminStudio({ onNavigateStorefront }) {
 
   useEffect(() => {
     document.title = 'Aditi Boutique — Studio CMS';
-    loadAll();
+    async function checkAuth() {
+      const token = getAdminToken();
+      if (!token) {
+        setAuthChecking(false);
+        return;
+      }
+      try {
+        const res = await api.adminVerify();
+        if (res?.ok) {
+          setAdminUser(res.username || 'admin');
+          await loadAll();
+        }
+      } catch {
+        setAdminToken('');
+        setAdminUser(null);
+      } finally {
+        setAuthChecking(false);
+      }
+    }
+    checkAuth();
   }, []);
+
+  async function handleAdminLogin(e) {
+    e.preventDefault();
+    setLoginError('');
+    setLoginSuccess('');
+    try {
+      const res = await api.adminLogin(loginForm.username, loginForm.password);
+      if (res.ok && res.token) {
+        setAdminToken(res.token);
+        setAdminUser(res.username || 'admin');
+        setLoginForm({ username: 'admin', password: '' });
+        await loadAll();
+      }
+    } catch (err) {
+      setLoginError(err.message || 'Login failed.');
+    }
+  }
+
+  async function handleAdminRegister(e) {
+    e.preventDefault();
+    setLoginError('');
+    setLoginSuccess('');
+    try {
+      const res = await api.adminRegister(registerForm);
+      if (res.ok && res.token) {
+        setAdminToken(res.token);
+        setAdminUser(res.username);
+        setRegisterForm({ username: '', email: '', password: '', studioKey: '' });
+        await loadAll();
+      }
+    } catch (err) {
+      setLoginError(err.message || 'Registration failed.');
+    }
+  }
+
+  async function handleAdminForgotPassword(e) {
+    e.preventDefault();
+    setLoginError('');
+    setLoginSuccess('');
+    try {
+      await api.adminForgotPassword(forgotForm);
+      setForgotForm({ usernameOrEmail: '', studioKey: '', newPassword: '' });
+      setAuthMode('login');
+      setLoginSuccess('Password reset successful. You can sign in now.');
+    } catch (err) {
+      setLoginError(err.message || 'Password reset failed.');
+    }
+  }
+
+  function handleAdminLogout() {
+    setAdminToken('');
+    setAdminUser(null);
+    toast('Signed out of Studio CMS');
+  }
+
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    try {
+      await api.adminChangePassword(pwForm.currentPassword, pwForm.newPassword);
+      setPwForm({ currentPassword: '', newPassword: '' });
+      toast('Admin password updated');
+    } catch (err) {
+      toast(err.message || 'Failed to update password');
+    }
+  }
 
   function openProductModal(p = null) {
     if (!p) {
@@ -264,7 +377,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
             return { ...c, images: nextImgs };
           }),
         }));
-        api.getUploads().then(setUploads).catch(() => {});
+        api.getUploads().then(setUploads).catch(() => { });
         toast('Color photo fitted to 900 × 1200 px & uploaded');
       } else {
         toast('Photo upload failed');
@@ -282,7 +395,20 @@ export default function AdminStudio({ onNavigateStorefront }) {
       .filter(Boolean);
     const cleanedMenus = {};
     Object.entries(settingsForm.categoryMenus || {}).forEach(([k, arr]) => {
-      const items = Array.isArray(arr) ? arr.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      const items = (Array.isArray(arr) ? arr : [])
+        .map((x) => {
+          if (typeof x === 'string') {
+            const label = x.trim();
+            return label ? { label, children: [] } : null;
+          }
+          const label = String(x?.label || '').trim();
+          if (!label) return null;
+          const children = Array.isArray(x?.children)
+            ? x.children.map((c) => String(c || '').trim()).filter(Boolean)
+            : [];
+          return { label, children };
+        })
+        .filter(Boolean);
       if (items.length) cleanedMenus[k] = items;
     });
     const payload = {
@@ -296,6 +422,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
       heroImage: cleanedSlides[0] || '',
       heroImages: cleanedSlides,
       heroSwipeMs: Math.max(500, Number(settingsForm.heroSwipeMs || 5000)),
+      builtinCategories: settingsForm.builtinCategories,
       categories: cleanedCategories,
       categoryMenus: cleanedMenus,
       adminWhatsApp: settingsForm.adminWhatsApp,
@@ -371,6 +498,276 @@ export default function AdminStudio({ onNavigateStorefront }) {
     return clientPhone ? `https://wa.me/${clientPhone}?text=${text}` : `https://wa.me/?text=${text}`;
   }
 
+  if (authChecking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white text-[#666666] text-[13px]">
+        Verifying Studio CMS session...
+      </div>
+    );
+  }
+
+  if (!adminUser) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F7F7] px-4 py-10 text-[#111111]">
+        <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-[2px] p-6 sm:p-8 space-y-6">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-[#666666]">
+                <Lock className="w-3.5 h-3.5" />
+                <span>Studio Security</span>
+              </span>
+              <h1 className="heading-tight text-[22px] font-semibold mt-1">
+                {authMode === 'login'
+                  ? 'Admin Sign In'
+                  : authMode === 'register'
+                    ? 'Register Admin'
+                    : 'Reset Password'}
+              </h1>
+              <p className="text-[13px] text-[#666666] mt-0.5">
+                {authMode === 'login'
+                  ? 'Enter your administrator credentials to access Aditi Boutique CMS.'
+                  : authMode === 'register'
+                    ? 'Create a new Studio CMS admin account using your Studio Setup Key.'
+                    : 'Verify your Studio Setup Key to set a new admin password.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 border border-[#E5E5E5] rounded-[2px] p-1 bg-[#F7F7F7]">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login');
+                setLoginError('');
+                setLoginSuccess('');
+              }}
+              className={`h-9 text-[13px] font-medium rounded-[2px] editorial-transition ${authMode === 'login' || authMode === 'forgot'
+                ? 'bg-white text-[#111111] border border-[#E5E5E5]'
+                : 'text-[#666666]'
+                }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('register');
+                setLoginError('');
+                setLoginSuccess('');
+              }}
+              className={`h-9 text-[13px] font-medium rounded-[2px] editorial-transition ${authMode === 'register'
+                ? 'bg-white text-[#111111] border border-[#E5E5E5]'
+                : 'text-[#666666]'
+                }`}
+            >
+              Register
+            </button>
+          </div>
+
+          {loginError && (
+            <p className="px-3 py-2 bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-[12px] rounded-[2px]">
+              {loginError}
+            </p>
+          )}
+          {loginSuccess && (
+            <p className="px-3 py-2 bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] text-[12px] rounded-[2px]">
+              {loginSuccess}
+            </p>
+          )}
+
+          {authMode === 'login' && (
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Admin Username or Email</label>
+                <input
+                  type="text"
+                  required
+                  value={loginForm.username}
+                  onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                  placeholder="admin"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[12px] font-medium">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('forgot');
+                      setLoginError('');
+                      setLoginSuccess('');
+                    }}
+                    className="text-[11px] font-medium text-[#666666] hover:text-[#111111] hover:underline"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                    placeholder="Enter admin password"
+                    className="w-full h-11 pl-3 pr-10 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666666] hover:text-[#111111] p-1"
+                  >
+                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-11 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium tracking-wider uppercase rounded-[2px] editorial-transition"
+              >
+                Sign In to Studio CMS
+              </button>
+            </form>
+          )}
+
+          {authMode === 'register' && (
+            <form onSubmit={handleAdminRegister} className="space-y-3.5">
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Username</label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  value={registerForm.username}
+                  onChange={(e) => setRegisterForm({ ...registerForm, username: e.target.value })}
+                  placeholder="aditi_admin"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={registerForm.email}
+                  onChange={(e) => setRegisterForm({ ...registerForm, email: e.target.value })}
+                  placeholder="admin@aditiboutique.com"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={registerForm.password}
+                  onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
+                  placeholder="Minimum 6 characters"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Studio Setup Key</label>
+                <input
+                  type="text"
+                  required
+                  value={registerForm.studioKey}
+                  onChange={(e) => setRegisterForm({ ...registerForm, studioKey: e.target.value })}
+                  placeholder="ADITI-STUDIO-2026"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full h-11 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium tracking-wider uppercase rounded-[2px] editorial-transition"
+              >
+                Create Admin Account
+              </button>
+            </form>
+          )}
+
+          {authMode === 'forgot' && (
+            <form onSubmit={handleAdminForgotPassword} className="space-y-3.5">
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Admin Username or Email</label>
+                <input
+                  type="text"
+                  required
+                  value={forgotForm.usernameOrEmail}
+                  onChange={(e) => setForgotForm({ ...forgotForm, usernameOrEmail: e.target.value })}
+                  placeholder="admin or email"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium mb-1">Studio Setup Key</label>
+                <input
+                  type="text"
+                  required
+                  value={forgotForm.studioKey}
+                  onChange={(e) => setForgotForm({ ...forgotForm, studioKey: e.target.value })}
+                  placeholder="ADITI-STUDIO-2026"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium mb-1">New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={forgotForm.newPassword}
+                  onChange={(e) => setForgotForm({ ...forgotForm, newPassword: e.target.value })}
+                  placeholder="Minimum 6 characters"
+                  className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setLoginError('');
+                  }}
+                  className="flex-1 h-11 border border-[#E5E5E5] hover:border-[#111111] text-[13px] font-medium rounded-[2px]"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  className="flex-[2] h-11 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium tracking-wider uppercase rounded-[2px] editorial-transition"
+                >
+                  Reset Password
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="pt-4 border-t border-[#E5E5E5] flex items-center justify-between text-[12px] text-[#666666]">
+            <span>Default: admin / aditi@2026</span>
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onNavigateStorefront) {
+                  e.preventDefault();
+                  onNavigateStorefront();
+                }
+              }}
+              className="font-medium text-[#111111] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Storefront</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#111111]">
       {/* Top Bar */}
@@ -384,20 +781,30 @@ export default function AdminStudio({ onNavigateStorefront }) {
               Studio CMS
             </span>
           </div>
-          <a
-            href="/"
-            onClick={(e) => {
-              if (onNavigateStorefront) {
-                e.preventDefault();
-                onNavigateStorefront();
-              }
-            }}
-            className="h-9 sm:h-10 px-3 sm:px-4 border border-[#E5E5E5] hover:border-[#111111] text-[12px] sm:text-[13px] font-medium rounded-[2px] inline-flex items-center gap-1.5 sm:gap-2 shrink-0"
-          >
-            <span className="hidden sm:inline">View Storefront</span>
-            <span className="sm:hidden">Storefront</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onNavigateStorefront) {
+                  e.preventDefault();
+                  onNavigateStorefront();
+                }
+              }}
+              className="h-9 sm:h-10 px-3 sm:px-4 border border-[#E5E5E5] hover:border-[#111111] text-[12px] sm:text-[13px] font-medium rounded-[2px] inline-flex items-center gap-1.5 sm:gap-2 shrink-0"
+            >
+              <span className="hidden sm:inline">View Storefront</span>
+              <span className="sm:hidden">Storefront</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={handleAdminLogout}
+              className="h-9 sm:h-10 px-3 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] text-[12px] sm:text-[13px] font-medium rounded-[2px] inline-flex items-center gap-1.5 shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -745,7 +1152,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
 
                 <div className="pt-2 border-t border-[#E5E5E5] flex items-center justify-between gap-4">
                   <label className="text-[12px] font-medium text-[#111111]">
-                    Swipe Interval (ms) <span className="text-[#666666] font-normal">— 5000 ms = 5 seconds</span>
+                    Swipe Interval (ms) <span className="text-[#666666] font-normal">— 3000 ms = 3 seconds</span>
                   </label>
                   <input
                     type="number"
@@ -764,8 +1171,47 @@ export default function AdminStudio({ onNavigateStorefront }) {
                 <div>
                   <h3 className="text-[13px] font-semibold text-[#111111]">Product Categories</h3>
                   <p className="text-[11px] text-[#666666]">
-                    Add, rename, or remove categories shown in the Product modal and Storefront filter bar.
+                    All active storefront categories appear below. Add, rename, or remove categories and their hover dropdowns.
                   </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#666666]">
+                  <span className="font-medium text-[#111111] mr-1">Built-in:</span>
+                  {settingsForm.builtinCategories.map((bCat) => (
+                    <span
+                      key={bCat}
+                      className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 bg-white border border-[#E5E5E5] rounded-[2px] text-[#111111]"
+                    >
+                      <span>{bCat}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${bCat}`}
+                        onClick={() =>
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            builtinCategories: prev.builtinCategories.filter((x) => x !== bCat),
+                          }))
+                        }
+                        className="text-[#666666] hover:text-[#DC2626]"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                  {settingsForm.builtinCategories.length < 4 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          builtinCategories: ['All', 'New Arrivals', 'Women', 'Men'],
+                        }))
+                      }
+                      className="text-[11px] text-[#111111] underline underline-offset-2 ml-1"
+                    >
+                      Restore Built-ins
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex gap-2">
@@ -829,10 +1275,6 @@ export default function AdminStudio({ onNavigateStorefront }) {
                         type="button"
                         aria-label={`Remove ${cat}`}
                         onClick={() => {
-                          if (settingsForm.categories.length <= 1) {
-                            toast('At least one category is required');
-                            return;
-                          }
                           setSettingsForm((prev) => ({
                             ...prev,
                             categories: prev.categories.filter((_, i) => i !== idx),
@@ -860,10 +1302,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
                   <div className="flex flex-wrap gap-1.5">
                     {Array.from(
                       new Set([
-                        'All',
-                        'New Arrivals',
-                        'Women',
-                        'Men',
+                        ...settingsForm.builtinCategories,
                         ...settingsForm.categories.map((c) => c.trim()).filter(Boolean),
                       ])
                     ).map((cat) => {
@@ -874,18 +1313,16 @@ export default function AdminStudio({ onNavigateStorefront }) {
                           key={cat}
                           type="button"
                           onClick={() => setActiveMenuCat(cat)}
-                          className={`h-8 px-2.5 text-[12px] font-medium rounded-[2px] border inline-flex items-center gap-1.5 ${
-                            isSelected
-                              ? 'bg-[#111111] text-white border-[#111111]'
-                              : 'bg-white text-[#111111] border-[#E5E5E5] hover:border-[#111111]'
-                          }`}
+                          className={`h-8 px-2.5 text-[12px] font-medium rounded-[2px] border inline-flex items-center gap-1.5 ${isSelected
+                            ? 'bg-[#111111] text-white border-[#111111]'
+                            : 'bg-white text-[#111111] border-[#E5E5E5] hover:border-[#111111]'
+                            }`}
                         >
                           <span>{cat}</span>
                           {count > 0 && (
                             <span
-                              className={`text-[10px] px-1 rounded-full tabular-nums ${
-                                isSelected ? 'bg-white/20 text-white' : 'bg-[#F7F7F7] text-[#666666]'
-                              }`}
+                              className={`text-[10px] px-1 rounded-full tabular-nums ${isSelected ? 'bg-white/20 text-white' : 'bg-[#F7F7F7] text-[#666666]'
+                                }`}
                             >
                               {count}
                             </span>
@@ -906,13 +1343,15 @@ export default function AdminStudio({ onNavigateStorefront }) {
                           const sub = newSubItemName.trim();
                           if (!sub) return;
                           setSettingsForm((prev) => {
-                            const existing = prev.categoryMenus?.[activeMenuCat] || [];
-                            if (existing.some((x) => x.toLowerCase() === sub.toLowerCase())) return prev;
+                            const existing = (prev.categoryMenus?.[activeMenuCat] || []).map((it) =>
+                              typeof it === 'string' ? { label: it, children: [] } : it
+                            );
+                            if (existing.some((x) => x.label.toLowerCase() === sub.toLowerCase())) return prev;
                             return {
                               ...prev,
                               categoryMenus: {
                                 ...(prev.categoryMenus || {}),
-                                [activeMenuCat]: [...existing, sub],
+                                [activeMenuCat]: [...existing, { label: sub, children: [] }],
                               },
                             };
                           });
@@ -928,8 +1367,10 @@ export default function AdminStudio({ onNavigateStorefront }) {
                         const sub = newSubItemName.trim();
                         if (!sub) return;
                         setSettingsForm((prev) => {
-                          const existing = prev.categoryMenus?.[activeMenuCat] || [];
-                          if (existing.some((x) => x.toLowerCase() === sub.toLowerCase())) {
+                          const existing = (prev.categoryMenus?.[activeMenuCat] || []).map((it) =>
+                            typeof it === 'string' ? { label: it, children: [] } : it
+                          );
+                          if (existing.some((x) => x.label.toLowerCase() === sub.toLowerCase())) {
                             toast('Item already exists');
                             return prev;
                           }
@@ -937,7 +1378,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
                             ...prev,
                             categoryMenus: {
                               ...(prev.categoryMenus || {}),
-                              [activeMenuCat]: [...existing, sub],
+                              [activeMenuCat]: [...existing, { label: sub, children: [] }],
                             },
                           };
                         });
@@ -949,54 +1390,201 @@ export default function AdminStudio({ onNavigateStorefront }) {
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="space-y-2">
                     {(settingsForm.categoryMenus?.[activeMenuCat] || []).length === 0 ? (
                       <p className="text-[11px] text-[#666666]">
                         No dropdown items for "{activeMenuCat}" yet.
                       </p>
                     ) : (
-                      (settingsForm.categoryMenus?.[activeMenuCat] || []).map((sub, sIdx) => (
-                        <div
-                          key={`${sub}-${sIdx}`}
-                          className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 h-7 bg-white border border-[#E5E5E5] rounded-[2px] text-[12px]"
-                        >
-                          <input
-                            type="text"
-                            value={sub}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setSettingsForm((prev) => ({
-                                ...prev,
-                                categoryMenus: {
-                                  ...(prev.categoryMenus || {}),
-                                  [activeMenuCat]: (prev.categoryMenus?.[activeMenuCat] || []).map((it, i) =>
-                                    i === sIdx ? val : it
-                                  ),
-                                },
-                              }));
-                            }}
-                            className="w-24 bg-transparent text-[12px] focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            aria-label={`Remove ${sub}`}
-                            onClick={() => {
-                              setSettingsForm((prev) => ({
-                                ...prev,
-                                categoryMenus: {
-                                  ...(prev.categoryMenus || {}),
-                                  [activeMenuCat]: (prev.categoryMenus?.[activeMenuCat] || []).filter(
-                                    (_, i) => i !== sIdx
-                                  ),
-                                },
-                              }));
-                            }}
-                            className="w-4 h-4 flex items-center justify-center text-[#666666] hover:text-[#DC2626]"
+                      (settingsForm.categoryMenus?.[activeMenuCat] || []).map((rawItem, sIdx) => {
+                        const item =
+                          typeof rawItem === 'string'
+                            ? { label: rawItem, children: [] }
+                            : { label: rawItem?.label || '', children: Array.isArray(rawItem?.children) ? rawItem.children : [] };
+                        const nestedDraft = nestedInputByIdx[sIdx] || '';
+                        return (
+                          <div
+                            key={sIdx}
+                            className="p-2.5 bg-white border border-[#E5E5E5] rounded-[2px] space-y-2"
                           >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={item.label}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setSettingsForm((prev) => {
+                                    const list = (prev.categoryMenus?.[activeMenuCat] || []).map((it) =>
+                                      typeof it === 'string' ? { label: it, children: [] } : it
+                                    );
+                                    return {
+                                      ...prev,
+                                      categoryMenus: {
+                                        ...(prev.categoryMenus || {}),
+                                        [activeMenuCat]: list.map((it, i) =>
+                                          i === sIdx ? { ...it, label: val } : it
+                                        ),
+                                      },
+                                    };
+                                  });
+                                }}
+                                className="flex-1 h-8 px-2 border border-[#E5E5E5] rounded-[2px] text-[12px] font-medium"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Remove ${item.label}`}
+                                onClick={() => {
+                                  setSettingsForm((prev) => ({
+                                    ...prev,
+                                    categoryMenus: {
+                                      ...(prev.categoryMenus || {}),
+                                      [activeMenuCat]: (prev.categoryMenus?.[activeMenuCat] || []).filter(
+                                        (_, i) => i !== sIdx
+                                      ),
+                                    },
+                                  }));
+                                }}
+                                className="w-8 h-8 flex items-center justify-center text-[#666666] hover:text-[#DC2626]"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
+                            {/* Nested Sub-Dropdown Items */}
+                            <div className="pl-3 border-l-2 border-[#E5E5E5] space-y-1.5">
+                              <div className="flex gap-1.5">
+                                <input
+                                  type="text"
+                                  value={nestedDraft}
+                                  onChange={(e) =>
+                                    setNestedInputByIdx((prev) => ({ ...prev, [sIdx]: e.target.value }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      const child = nestedDraft.trim();
+                                      if (!child) return;
+                                      setSettingsForm((prev) => {
+                                        const list = (prev.categoryMenus?.[activeMenuCat] || []).map((it) =>
+                                          typeof it === 'string' ? { label: it, children: [] } : it
+                                        );
+                                        return {
+                                          ...prev,
+                                          categoryMenus: {
+                                            ...(prev.categoryMenus || {}),
+                                            [activeMenuCat]: list.map((it, i) =>
+                                              i === sIdx && !it.children.includes(child)
+                                                ? { ...it, children: [...it.children, child] }
+                                                : it
+                                            ),
+                                          },
+                                        };
+                                      });
+                                      setNestedInputByIdx((prev) => ({ ...prev, [sIdx]: '' }));
+                                    }
+                                  }}
+                                  placeholder={`Add nested dropdown under "${item.label}"...`}
+                                  className="flex-1 h-7 px-2 border border-[#E5E5E5] rounded-[2px] text-[11px]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const child = nestedDraft.trim();
+                                    if (!child) return;
+                                    setSettingsForm((prev) => {
+                                      const list = (prev.categoryMenus?.[activeMenuCat] || []).map((it) =>
+                                        typeof it === 'string' ? { label: it, children: [] } : it
+                                      );
+                                      return {
+                                        ...prev,
+                                        categoryMenus: {
+                                          ...(prev.categoryMenus || {}),
+                                          [activeMenuCat]: list.map((it, i) =>
+                                            i === sIdx && !it.children.includes(child)
+                                              ? { ...it, children: [...it.children, child] }
+                                              : it
+                                          ),
+                                        },
+                                      };
+                                    });
+                                    setNestedInputByIdx((prev) => ({ ...prev, [sIdx]: '' }));
+                                  }}
+                                  className="h-7 px-2.5 bg-[#F7F7F7] hover:bg-[#111111] hover:text-white border border-[#E5E5E5] text-[11px] font-medium rounded-[2px] shrink-0"
+                                >
+                                  + Sub-item
+                                </button>
+                              </div>
+
+                              {item.children.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {item.children.map((child, cIdx) => (
+                                    <div
+                                      key={cIdx}
+                                      className="inline-flex items-center gap-1 pl-2 pr-1 h-6 bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] text-[11px]"
+                                    >
+                                      <input
+                                        type="text"
+                                        value={child}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setSettingsForm((prev) => {
+                                            const list = (prev.categoryMenus?.[activeMenuCat] || []).map((it) =>
+                                              typeof it === 'string' ? { label: it, children: [] } : it
+                                            );
+                                            return {
+                                              ...prev,
+                                              categoryMenus: {
+                                                ...(prev.categoryMenus || {}),
+                                                [activeMenuCat]: list.map((it, i) =>
+                                                  i === sIdx
+                                                    ? {
+                                                      ...it,
+                                                      children: it.children.map((ch, j) => (j === cIdx ? val : ch)),
+                                                    }
+                                                    : it
+                                                ),
+                                              },
+                                            };
+                                          });
+                                        }}
+                                        className="w-20 bg-transparent text-[11px] focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove ${child}`}
+                                        onClick={() => {
+                                          setSettingsForm((prev) => {
+                                            const list = (prev.categoryMenus?.[activeMenuCat] || []).map((it) =>
+                                              typeof it === 'string' ? { label: it, children: [] } : it
+                                            );
+                                            return {
+                                              ...prev,
+                                              categoryMenus: {
+                                                ...(prev.categoryMenus || {}),
+                                                [activeMenuCat]: list.map((it, i) =>
+                                                  i === sIdx
+                                                    ? {
+                                                      ...it,
+                                                      children: it.children.filter((_, j) => j !== cIdx),
+                                                    }
+                                                    : it
+                                                ),
+                                              },
+                                            };
+                                          });
+                                        }}
+                                        className="text-[#666666] hover:text-[#DC2626]"
+                                      >
+                                        <X className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -1044,6 +1632,45 @@ export default function AdminStudio({ onNavigateStorefront }) {
                 Save Website Settings
               </button>
             </form>
+
+            {/* Admin Security: Change Password */}
+            <form onSubmit={handleChangePassword} className="space-y-4 border border-[#E5E5E5] rounded-[2px] p-6 bg-white">
+              <div>
+                <h2 className="text-[15px] font-semibold text-[#111111]">Admin Security</h2>
+                <p className="text-[12px] text-[#666666] mt-0.5">
+                  Change your Studio CMS login password (minimum 6 characters).
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">Current Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={pwForm.currentPassword}
+                    onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium mb-1">New Password</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={pwForm.newPassword}
+                    onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px]"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="h-10 px-5 border border-[#111111] hover:bg-[#111111] hover:text-white text-[#111111] text-[13px] font-medium rounded-[2px] editorial-transition"
+              >
+                Update Admin Password
+              </button>
+            </form>
           </section>
         )}
 
@@ -1058,7 +1685,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
                 </p>
               </div>
               <a
-                href="/api/customers/export.xlsx"
+                href={`/api/customers/export.xlsx?token=${encodeURIComponent(getAdminToken())}`}
                 download="Aditi_Boutique_Clients.xlsx"
                 className="h-11 px-5 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px] inline-flex items-center gap-2 self-start"
               >
@@ -1420,30 +2047,140 @@ export default function AdminStudio({ onNavigateStorefront }) {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[12px] font-medium mb-1">
-                  Dropdown Sub-Category <span className="text-[#666666] font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  list="pm-subcategories-list"
-                  value={form.subCategory}
-                  onChange={(e) => setForm({ ...form, subCategory: e.target.value })}
-                  placeholder="e.g. Dresses, Shirts, Blazers"
-                  className="w-full h-10 px-3 border border-[#E5E5E5] rounded-[2px] text-[13px]"
-                />
-                <datalist id="pm-subcategories-list">
-                  {Array.from(
-                    new Set(
-                      Object.values(settings.categoryMenus || {})
-                        .flat()
-                        .filter(Boolean)
+              {(() => {
+                const allMenus =
+                  settingsForm?.categoryMenus && Object.keys(settingsForm.categoryMenus).length > 0
+                    ? settingsForm.categoryMenus
+                    : settings.categoryMenus || {};
+                const normalizeCols = (arr) =>
+                  (Array.isArray(arr) ? arr : [])
+                    .map((it) =>
+                      typeof it === 'string'
+                        ? { label: it.trim(), children: [] }
+                        : {
+                            label: (it?.label || '').trim(),
+                            children: Array.isArray(it?.children)
+                              ? it.children.map((c) => String(c || '').trim()).filter(Boolean)
+                              : [],
+                          }
                     )
-                  ).map((sub) => (
-                    <option key={sub} value={sub} />
-                  ))}
-                </datalist>
-              </div>
+                    .filter((c) => c.label);
+
+                const prioritizedCats = Array.from(
+                  new Set([
+                    form.category,
+                    form.gender,
+                    ...Object.keys(allMenus),
+                  ].filter(Boolean))
+                );
+                const menuEntries = prioritizedCats
+                  .map((catName) => ({ catName, cols: normalizeCols(allMenus[catName]) }))
+                  .filter((entry) => entry.cols.length > 0);
+
+                const allKnownValues = new Set(
+                  menuEntries.flatMap((e) => e.cols.flatMap((c) => [c.label, ...c.children]))
+                );
+                const primaryCols = normalizeCols(allMenus[form.category]);
+
+                return (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[12px] font-medium">
+                        Dropdown Sub-Category <span className="text-[#666666] font-normal">(Optional)</span>
+                      </label>
+                      {form.subCategory && (
+                        <button
+                          type="button"
+                          onClick={() => setForm({ ...form, subCategory: '' })}
+                          className="text-[11px] text-[#666666] hover:text-[#111111] underline"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+
+                    <select
+                      value={form.subCategory}
+                      onChange={(e) => setForm({ ...form, subCategory: e.target.value })}
+                      className="w-full h-10 px-3 border border-[#E5E5E5] rounded-[2px] bg-white text-[13px]"
+                    >
+                      <option value="">— None —</option>
+                      {form.subCategory && !allKnownValues.has(form.subCategory) && (
+                        <option value={form.subCategory}>{form.subCategory} (Custom)</option>
+                      )}
+                      {menuEntries.map(({ catName, cols }) =>
+                        cols.map((col, cIdx) => (
+                          <optgroup key={`${catName}-${cIdx}`} label={`${catName} · ${col.label}`}>
+                            <option value={col.label}>{col.label} (Column Heading)</option>
+                            {col.children.map((child, chIdx) => (
+                              <option key={chIdx} value={child}>
+                                ↳ {child}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))
+                      )}
+                    </select>
+
+                    {primaryCols.length > 0 ? (
+                      <div className="p-2.5 bg-[#FAFAFA] border border-[#E5E5E5] rounded-[2px] space-y-2">
+                        <p className="text-[11px] text-[#666666]">
+                          Quick-select from <span className="font-medium text-[#111111]">{form.category}</span> menu:
+                        </p>
+                        <div className="space-y-1.5">
+                          {primaryCols.map((col, cIdx) => {
+                            const colSelected = form.subCategory === col.label;
+                            return (
+                              <div key={cIdx} className="p-2 bg-white border border-[#E5E5E5] rounded-[2px] space-y-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setForm({ ...form, subCategory: colSelected ? '' : col.label })
+                                  }
+                                  className={`px-2 py-1 text-[11px] font-semibold rounded-[2px] border transition-colors ${
+                                    colSelected
+                                      ? 'bg-[#111111] text-white border-[#111111]'
+                                      : 'bg-[#FAFAFA] text-[#111111] border-[#E5E5E5] hover:border-[#111111]'
+                                  }`}
+                                >
+                                  {col.label}
+                                </button>
+                                {col.children.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 pl-2">
+                                    {col.children.map((child, chIdx) => {
+                                      const childSelected = form.subCategory === child;
+                                      return (
+                                        <button
+                                          key={chIdx}
+                                          type="button"
+                                          onClick={() =>
+                                            setForm({ ...form, subCategory: childSelected ? '' : child })
+                                          }
+                                          className={`px-2 py-0.5 text-[11px] rounded-[2px] border transition-colors ${
+                                            childSelected
+                                              ? 'bg-[#111111] text-white border-[#111111]'
+                                              : 'bg-white text-[#555555] border-[#E5E5E5] hover:border-[#111111] hover:text-[#111111]'
+                                          }`}
+                                        >
+                                          {child}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-[#666666]">
+                        No dropdown items configured for &ldquo;{form.category}&rdquo; in Website Edit yet.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div>
                 <span className="block text-[12px] font-medium mb-1.5">Available Sizes</span>

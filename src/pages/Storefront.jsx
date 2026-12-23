@@ -31,6 +31,38 @@ export default function Storefront({ onNavigateAdmin }) {
   const [activeCategory, setActiveCategory] = useState('All');
   const [activeSubCategory, setActiveSubCategory] = useState('');
   const [hoveredCat, setHoveredCat] = useState(null);
+  const hoverCloseTimerRef = useRef(null);
+  const catalogSectionRef = useRef(null);
+
+  const cancelHoverClose = () => {
+    if (hoverCloseTimerRef.current) {
+      clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+  };
+
+  const scheduleHoverClose = () => {
+    cancelHoverClose();
+    hoverCloseTimerRef.current = setTimeout(() => {
+      setHoveredCat(null);
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => cancelHoverClose();
+  }, []);
+
+  useEffect(() => {
+    if (!hoveredCat) return;
+    const onOutsidePointerDown = (e) => {
+      if (catalogSectionRef.current && !catalogSectionRef.current.contains(e.target)) {
+        cancelHoverClose();
+        setHoveredCat(null);
+      }
+    };
+    document.addEventListener('pointerdown', onOutsidePointerDown);
+    return () => document.removeEventListener('pointerdown', onOutsidePointerDown);
+  }, [hoveredCat]);
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
   const [maxPrice, setMaxPrice] = useState(Infinity);
@@ -57,6 +89,7 @@ export default function Storefront({ onNavigateAdmin }) {
   });
   const [lastOrderId, setLastOrderId] = useState(null);
   const [lastOrderStatus, setLastOrderStatus] = useState(null);
+  const [pendingOrderCheckout, setPendingOrderCheckout] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterMsg, setNewsletterMsg] = useState('');
   const [toastMsg, setToastMsg] = useState('');
@@ -84,6 +117,15 @@ export default function Storefront({ onNavigateAdmin }) {
         if (!cancelled) setCart(loadedCart);
       } catch {
         // Keep empty state gracefully if offline
+      }
+      if (!cancelled) {
+        let guestDismissed = false;
+        try {
+          guestDismissed = window.sessionStorage.getItem('ab_guest_dismissed') === '1';
+        } catch { }
+        if (!activeCustomer && !guestDismissed) {
+          setAccountOpen(true);
+        }
       }
     }
     load();
@@ -113,6 +155,7 @@ export default function Storefront({ onNavigateAdmin }) {
         setAccountOpen(false);
         setMobileDrawerOpen(false);
         setMobileMenuOpen(false);
+        setHoveredCat(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -168,17 +211,22 @@ export default function Storefront({ onNavigateAdmin }) {
 
   const effectiveMaxPrice = maxPrice === Infinity ? maxCeiling : maxPrice;
 
+  const builtinCategories = useMemo(() => {
+    return Array.isArray(siteSettings.builtinCategories)
+      ? siteSettings.builtinCategories
+      : ['All', 'New Arrivals'];
+  }, [siteSettings.builtinCategories]);
+
   const customCategories = useMemo(() => {
-    const raw =
-      Array.isArray(siteSettings.categories) && siteSettings.categories.length
-        ? siteSettings.categories
-        : ['Outerwear', 'Knitwear', 'Tailoring', 'Accessories'];
-    return raw.filter((c) => c && !['All', 'New Arrivals', 'Women', 'Men', 'Collections'].includes(c));
+    const raw = Array.isArray(siteSettings.categories)
+      ? siteSettings.categories
+      : ['Outerwear', 'Knitwear'];
+    return raw.filter((c) => c && !['All', 'New Arrivals'].includes(c));
   }, [siteSettings.categories]);
 
   const categoryPills = useMemo(
-    () => Array.from(new Set(['All', 'New Arrivals', 'Women', 'Men', ...customCategories])),
-    [customCategories]
+    () => Array.from(new Set([...builtinCategories, ...customCategories])),
+    [builtinCategories, customCategories]
   );
 
   const filteredProducts = useMemo(() => {
@@ -187,7 +235,7 @@ export default function Storefront({ onNavigateAdmin }) {
       if (activeCategory === 'Women' && p.gender !== 'Women') return false;
       if (activeCategory === 'Men' && p.gender !== 'Men') return false;
       if (
-        !['All', 'New Arrivals', 'Women', 'Men'].includes(activeCategory) &&
+        !['All', 'New Arrivals'].includes(activeCategory) &&
         p.category !== activeCategory
       ) {
         return false;
@@ -283,8 +331,8 @@ export default function Storefront({ onNavigateAdmin }) {
     });
   }
 
-  async function handleCheckout() {
-    if (!cart.length) return;
+  async function submitOrderWithCustomer(customer) {
+    if (!cart.length || !customer?.email) return;
     const subtotalUSD = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
     const serializedItems = cart.map((i) => ({
       productId: i.product.id,
@@ -299,17 +347,30 @@ export default function Storefront({ onNavigateAdmin }) {
         items: serializedItems,
         subtotalUSD,
         currency: 'INR',
-        customerEmail: activeCustomer?.email || null,
-        customerPhone: activeCustomer?.phone || null,
-        customerName: activeCustomer?.fullName || null,
+        customerEmail: customer.email || null,
+        customerPhone: customer.phone || null,
+        customerName: customer.fullName || null,
       });
       setLastOrderId(order.orderId);
       setLastOrderStatus(order.status || 'Pending Confirmation');
       setCart([]);
+      setCartOpen(true);
       showToast(`Order #${order.orderId} submitted for confirmation`);
     } catch (err) {
       showToast(err.message || 'Checkout failed');
     }
+  }
+
+  async function handleCheckout() {
+    if (!cart.length) return;
+    if (!activeCustomer) {
+      setPendingOrderCheckout(true);
+      setCartOpen(false);
+      setAccountOpen(true);
+      showToast('Please sign in or register to place your order');
+      return;
+    }
+    await submitOrderWithCustomer(activeCustomer);
   }
 
   async function handleNewsletterSubmit(e) {
@@ -576,95 +637,63 @@ export default function Storefront({ onNavigateAdmin }) {
           </div>
         </section>
 
-        {/* Sticky Filter & Sort Sub-Bar */}
-        <section id="catalog-section" aria-label="Product filters and sorting" className="sticky top-[64px] sm:top-[72px] z-30 bg-white/95 backdrop-blur-md border-b border-[#E5E5E5]">
+        {/* Sticky Filter & Sort Sub-Bar + Meesho-style Hover Mega-Menu */}
+        <section
+          id="catalog-section"
+          ref={catalogSectionRef}
+          aria-label="Product filters and sorting"
+          onMouseLeave={() => {
+            cancelHoverClose();
+            setHoveredCat(null);
+          }}
+          className="sticky top-[64px] sm:top-[72px] z-30 bg-white/95 backdrop-blur-md border-b border-[#E5E5E5]"
+        >
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <div className="flex items-center gap-2 overflow-x-auto md:overflow-visible no-scrollbar -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0">
+            <div
+              onMouseLeave={scheduleHoverClose}
+              className="flex items-center gap-2 overflow-x-auto md:overflow-visible no-scrollbar -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0"
+            >
               {categoryPills.map((cat) => {
                 const active = activeCategory === cat;
-                const subItems = Array.isArray(siteSettings.categoryMenus?.[cat])
-                  ? siteSettings.categoryMenus[cat].filter(Boolean)
+                const rawItems = Array.isArray(siteSettings.categoryMenus?.[cat])
+                  ? siteSettings.categoryMenus[cat]
                   : [];
-                const isOpen = hoveredCat === cat && subItems.length > 0;
+                const hasMenu = rawItems.some((it) =>
+                  typeof it === 'string' ? it.trim() : String(it?.label || '').trim()
+                );
+                const isOpen = hoveredCat === cat && hasMenu;
                 return (
-                  <div
+                  <button
                     key={cat}
-                    className="relative shrink-0"
+                    type="button"
+                    aria-pressed={active}
+                    aria-haspopup={hasMenu ? 'menu' : undefined}
+                    aria-expanded={hasMenu ? isOpen : undefined}
                     onMouseEnter={() => {
-                      if (subItems.length > 0) setHoveredCat(cat);
+                      cancelHoverClose();
+                      if (hasMenu) setHoveredCat(cat);
+                      else setHoveredCat(null);
                     }}
-                    onMouseLeave={() => {
-                      if (hoveredCat === cat) setHoveredCat(null);
+                    onClick={() => {
+                      cancelHoverClose();
+                      setActiveCategory(cat);
+                      setActiveSubCategory('');
+                      setHoveredCat(hasMenu ? cat : null);
                     }}
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      aria-haspopup={subItems.length > 0 ? 'menu' : undefined}
-                      aria-expanded={subItems.length > 0 ? isOpen : undefined}
-                      onClick={() => {
-                        setActiveCategory(cat);
-                        setActiveSubCategory('');
-                        setHoveredCat(null);
-                      }}
-                      className={`shrink-0 h-9 px-3.5 text-[13px] font-medium rounded-[2px] border inline-flex items-center gap-1.5 editorial-transition ${
-                        active
-                          ? 'bg-[#000000] text-white border-[#000000]'
+                    className={`shrink-0 h-9 px-3.5 text-[13px] font-medium rounded-[2px] border inline-flex items-center gap-1.5 editorial-transition ${active
+                        ? 'bg-[#000000] text-white border-[#000000]'
+                        : isOpen
+                          ? 'bg-[#F7F7F7] text-[#111111] border-[#111111]'
                           : 'bg-white text-[#666666] border-[#E5E5E5] hover:border-[#111111] hover:text-[#111111]'
                       }`}
-                    >
-                      <span>{cat}</span>
-                    </button>
-
-                    {isOpen && (
-                      <div
-                        role="menu"
-                        aria-label={`${cat} menu`}
-                        className="hidden md:block absolute left-0 top-full pt-1.5 z-40 min-w-[190px]"
-                      >
-                        <div className="bg-white border border-[#E5E5E5] rounded-[2px] p-1.5 shadow-sm flex flex-col gap-0.5">
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setActiveCategory(cat);
-                              setActiveSubCategory('');
-                              setHoveredCat(null);
-                            }}
-                            className={`w-full px-3 py-1.5 text-left text-[12px] rounded-[2px] flex items-center justify-between gap-2 editorial-transition ${
-                              active && !activeSubCategory
-                                ? 'bg-[#111111] text-white font-medium'
-                                : 'text-[#111111] hover:bg-[#F7F7F7]'
-                            }`}
-                          >
-                            <span>All {cat}</span>
-                          </button>
-                          {subItems.map((sub) => {
-                            const subActive = active && activeSubCategory === sub;
-                            return (
-                              <button
-                                key={sub}
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setActiveCategory(cat);
-                                  setActiveSubCategory(sub);
-                                  setHoveredCat(null);
-                                }}
-                                className={`w-full px-3 py-1.5 text-left text-[12px] rounded-[2px] flex items-center justify-between gap-2 editorial-transition ${
-                                  subActive
-                                    ? 'bg-[#111111] text-white font-medium'
-                                    : 'text-[#111111] hover:bg-[#F7F7F7]'
-                                }`}
-                              >
-                                <span>{sub}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                  >
+                    <span>{cat}</span>
+                    {active && activeSubCategory && (
+                      <span className="text-[11px] font-normal text-white/80 hidden sm:inline">
+                        · {activeSubCategory}
+                      </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -706,6 +735,142 @@ export default function Storefront({ onNavigateAdmin }) {
               </div>
             </div>
           </div>
+
+          {/* Meesho-style Full-Width Multi-Column Mega-Menu */}
+          {(() => {
+            if (!hoveredCat) return null;
+            const raw = Array.isArray(siteSettings.categoryMenus?.[hoveredCat])
+              ? siteSettings.categoryMenus[hoveredCat]
+              : [];
+            const columns = raw
+              .map((it) =>
+                typeof it === 'string'
+                  ? { label: it.trim(), children: [] }
+                  : {
+                    label: String(it?.label || '').trim(),
+                    children: Array.isArray(it?.children)
+                      ? it.children.map((c) => String(c || '').trim()).filter(Boolean)
+                      : [],
+                  }
+              )
+              .filter((it) => it.label);
+            if (!columns.length) return null;
+
+            return (
+              <div
+                role="menu"
+                aria-label={`${hoveredCat} mega menu`}
+                className="block absolute left-0 right-0 top-full z-40"
+              >
+                <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
+                  <div
+                    onMouseEnter={cancelHoverClose}
+                    onTouchStart={cancelHoverClose}
+                    onPointerDown={cancelHoverClose}
+                    onMouseLeave={() => {
+                      cancelHoverClose();
+                      setHoveredCat(null);
+                    }}
+                    className="dropdown-reveal editorial-menu-shadow bg-white border border-t-0 border-[#E5E5E5] rounded-b-[3px] max-h-[65vh] md:max-h-[75vh] overflow-y-auto overscroll-contain"
+                  >
+                    <div className="sticky top-0 z-10 px-4 sm:px-5 py-2.5 bg-[#FAFAFA] border-b border-[#E5E5E5] flex items-center justify-between gap-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#666666] truncate">
+                        {hoveredCat}
+                      </span>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCategory(hoveredCat);
+                            setActiveSubCategory('');
+                            setHoveredCat(null);
+                          }}
+                          className="text-[12px] font-medium text-[#111111] hover:underline underline-offset-4 whitespace-nowrap"
+                        >
+                          View All {hoveredCat} →
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Close category menu"
+                          onClick={() => {
+                            cancelHoverClose();
+                            setHoveredCat(null);
+                          }}
+                          className="md:hidden w-7 h-7 -mr-1 inline-flex items-center justify-center rounded-[2px] text-[#666666] hover:text-[#111111] hover:bg-[#EFEFEF]"
+                        >
+                          <X className="w-4 h-4" strokeWidth={1.8} />
+                        </button>
+                      </div>
+                    </div>
+                    <div
+                      className={`grid ${
+                        columns.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3'
+                      } md:flex md:flex-wrap`}
+                    >
+                      {columns.map((col, idx) => {
+                        const colActive = activeCategory === hoveredCat && activeSubCategory === col.label;
+                        const isLastCol = idx === columns.length - 1;
+                        return (
+                          <div
+                            key={col.label}
+                            className={`p-3.5 sm:p-4 border-b border-[#F0F0F0] md:border-b-0 ${
+                              isLastCol ? '' : 'border-r border-[#F0F0F0]'
+                            } ${
+                              columns.length > 1 && idx % 2 === 1 ? 'max-sm:border-r-0' : ''
+                            } ${
+                              columns.length > 1 && idx % 3 === 2 ? 'sm:max-md:border-r-0' : ''
+                            } md:min-w-[170px] md:max-w-[240px] md:flex-1 ${
+                              idx % 2 === 1 ? 'bg-[#FAFAFA]/70' : 'bg-white'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setActiveCategory(hoveredCat);
+                                setActiveSubCategory(col.label);
+                                setHoveredCat(null);
+                              }}
+                              className={`block w-full text-left text-[13px] font-semibold pb-2 mb-2 border-b border-[#F0F0F0] transition-colors ${colActive ? 'text-[#000000] underline underline-offset-4' : 'text-[#111111] hover:text-[#666666]'
+                                }`}
+                            >
+                              {col.label}
+                            </button>
+                            {col.children.length > 0 && (
+                              <ul className="space-y-0.5 md:space-y-1.5">
+                                {col.children.map((child) => {
+                                  const childActive = activeCategory === hoveredCat && activeSubCategory === child;
+                                  return (
+                                    <li key={child}>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setActiveCategory(hoveredCat);
+                                          setActiveSubCategory(child);
+                                          setHoveredCat(null);
+                                        }}
+                                        className={`w-full text-left text-[13px] md:text-[12.5px] py-1.5 md:py-0.5 transition-all duration-150 ${childActive
+                                            ? 'text-[#111111] font-semibold underline underline-offset-2'
+                                            : 'text-[#666666] hover:text-[#111111] hover:translate-x-0.5'
+                                          }`}
+                                      >
+                                        {child}
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </section>
 
         {/* Product Listing Grid */}
@@ -902,9 +1067,9 @@ export default function Storefront({ onNavigateAdmin }) {
             </div>
 
             <div>
-              <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[#111111] mb-4">Newsletter</h2>
+              <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[#111111] mb-4">Unlock 10% Off Your First Order</h2>
               <p className="text-[14px] text-[#666666] mb-4 leading-relaxed">
-                {siteSettings.newsletterCopy || 'Early access to seasonal drops, private viewings, and editorial notes.'}
+                {siteSettings.newsletterCopy || 'Subscribe for early access to limited-edition collections, festive launches, and private sales at Aditi Boutique.'}
               </p>
               <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -920,7 +1085,7 @@ export default function Storefront({ onNavigateAdmin }) {
                   type="submit"
                   className="h-11 px-5 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px] whitespace-nowrap editorial-transition"
                 >
-                  Join
+                  Claim Offer
                 </button>
               </form>
               {newsletterMsg && <p className="text-[12px] text-[#16A34A] mt-2">{newsletterMsg}</p>}
@@ -1034,12 +1199,23 @@ export default function Storefront({ onNavigateAdmin }) {
       <AccountModal
         open={accountOpen}
         activeCustomer={activeCustomer}
-        onClose={() => setAccountOpen(false)}
-        onAuthSuccess={(customer) => {
+        requireForOrder={pendingOrderCheckout}
+        onClose={() => {
+          try {
+            window.sessionStorage.setItem('ab_guest_dismissed', '1');
+          } catch { }
+          setPendingOrderCheckout(false);
+          setAccountOpen(false);
+        }}
+        onAuthSuccess={async (customer) => {
           setActiveCustomer(customer);
           try {
             localStorage.setItem('ab_active_customer', JSON.stringify(customer));
           } catch { }
+          if (pendingOrderCheckout) {
+            setPendingOrderCheckout(false);
+            await submitOrderWithCustomer(customer);
+          }
         }}
         onSignOut={() => {
           setActiveCustomer(null);

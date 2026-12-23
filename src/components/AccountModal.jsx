@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
 import { api } from '../lib/api';
 
 export default function AccountModal({
   open,
   activeCustomer,
+  requireForOrder = false,
   onClose,
   onAuthSuccess,
   onSignOut,
   onToast,
 }) {
-  const [tab, setTab] = useState('signup');
+  const [tab, setTab] = useState('login');
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [signupForm, setSignupForm] = useState({
     fullName: '',
@@ -44,12 +46,16 @@ export default function AccountModal({
     try {
       const res = await api.loginCustomer(loginForm);
       if (res.customer) {
-        onAuthSuccess(res.customer);
-        onToast(`Welcome back, ${res.customer.fullName}`);
-        onClose();
-      }
+      onAuthSuccess(res.customer);
+      onToast(`Welcome back, ${res.customer.fullName}`);
+      onClose();
+    }
     } catch (err) {
-      setError(err.message || 'Login failed.');
+      const msg = err.message || 'Login failed.';
+      setError(msg);
+      if (msg.toLowerCase().includes('no account found')) {
+        setTab('signup');
+      }
     }
   }
 
@@ -96,6 +102,11 @@ export default function AccountModal({
           </div>
         ) : (
           <div>
+            {requireForOrder && (
+              <p className="mb-4 px-3 py-2 bg-[#F7F7F7] border border-[#111111] text-[#111111] text-[12px] font-medium rounded-[2px]">
+                Please sign in or create an account to complete your order.
+              </p>
+            )}
             <div className="grid grid-cols-2 border border-[#E5E5E5] rounded-[2px] p-1 bg-[#F7F7F7] mb-5">
               <button
                 type="button"
@@ -179,15 +190,25 @@ export default function AccountModal({
                 </div>
                 <div>
                   <label className="block text-[12px] font-medium text-[#111111] mb-1">Password</label>
-                  <input
-                    type="password"
-                    required
-                    minLength={4}
-                    value={signupForm.password}
-                    onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
-                    placeholder="Minimum 4 characters"
-                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      required
+                      minLength={4}
+                      value={signupForm.password}
+                      onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
+                      placeholder="Minimum 4 characters"
+                      className="w-full h-11 pl-3 pr-10 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass((v) => !v)}
+                      aria-label={showPass ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666666] hover:text-[#111111] p-1"
+                    >
+                      {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="submit"
@@ -211,14 +232,24 @@ export default function AccountModal({
                 </div>
                 <div>
                   <label className="block text-[12px] font-medium text-[#111111] mb-1">Password</label>
-                  <input
-                    type="password"
-                    required
-                    value={loginForm.password}
-                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                    placeholder="Enter password"
-                    className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      required
+                      value={loginForm.password}
+                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                      placeholder="Enter password"
+                      className="w-full h-11 pl-3 pr-10 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass((v) => !v)}
+                      aria-label={showPass ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666666] hover:text-[#111111] p-1"
+                    >
+                      {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="submit"
@@ -228,6 +259,16 @@ export default function AccountModal({
                 </button>
               </form>
             )}
+
+            <div className="mt-4 pt-3.5 border-t border-[#E5E5E5] text-center">
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-[12px] font-medium text-[#666666] hover:text-[#111111] underline underline-offset-4"
+              >
+                {requireForOrder ? 'Cancel and keep browsing as Guest' : 'Continue as Guest'}
+              </button>
+            </div>
           </div>
         )}
       </div>
