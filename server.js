@@ -163,6 +163,14 @@ function requireAdmin(req, res, next) {
   if (!session) {
     return res.status(401).json({ ok: false, error: 'Admin authentication required.' });
   }
+  const db = readDB();
+  const admins = Array.isArray(db.admins) ? db.admins : [];
+  if (admins.length > 0 && !admins.some((a) => a.username === session.user)) {
+    return res.status(401).json({
+      ok: false,
+      error: 'Default admin login has been replaced. Please sign in with your registered account.',
+    });
+  }
   req.adminUser = session.user;
   return next();
 }
@@ -191,6 +199,12 @@ app.get('/api/health', (req, res) => {
 });
 
 // Admin Auth
+app.get('/api/admin/status', (req, res) => {
+  const db = readDB();
+  const admins = Array.isArray(db.admins) ? db.admins : [];
+  res.json({ ok: true, hasRegisteredAdmin: admins.length > 0 });
+});
+
 app.post('/api/admin/login', (req, res) => {
   const { username, password } = req.body || {};
   const inputUser = String(username || '').trim();
@@ -199,11 +213,12 @@ app.post('/api/admin/login', (req, res) => {
   const db = readDB();
   const admins = Array.isArray(db.admins) ? db.admins : [];
 
-  const matchedAdmin = admins.find(
-    (a) => a.username?.toLowerCase() === inputLower || a.email?.toLowerCase() === inputLower
-  );
-  if (matchedAdmin) {
-    if (!verifyPassword(inputPass, matchedAdmin.passwordHash)) {
+  // Once any admin is registered, disable the default admin username/password login
+  if (admins.length > 0) {
+    const matchedAdmin = admins.find(
+      (a) => a.username?.toLowerCase() === inputLower || a.email?.toLowerCase() === inputLower
+    );
+    if (!matchedAdmin || !verifyPassword(inputPass, matchedAdmin.passwordHash)) {
       return res.status(401).json({ ok: false, error: 'Invalid admin username or password.' });
     }
     const token = signAdminToken(matchedAdmin.username);
@@ -244,13 +259,16 @@ app.post('/api/admin/register', (req, res) => {
 
   const db = readDB();
   db.admins = Array.isArray(db.admins) ? db.admins : [];
-  const exists =
-    cleanUser.toLowerCase() === ADMIN_USER.toLowerCase() ||
-    db.admins.some(
-      (a) => a.username?.toLowerCase() === cleanUser.toLowerCase() || a.email?.toLowerCase() === cleanEmail
-    );
+  const exists = db.admins.some(
+    (a) => a.username?.toLowerCase() === cleanUser.toLowerCase() || a.email?.toLowerCase() === cleanEmail
+  );
   if (exists) {
     return res.status(409).json({ ok: false, error: 'Admin username or email already exists.' });
+  }
+
+  // Replace/disable default admin password hash once a registered admin account is created
+  if (db.settings && 'adminPasswordHash' in db.settings) {
+    delete db.settings.adminPasswordHash;
   }
 
   db.admins.push({
@@ -261,7 +279,7 @@ app.post('/api/admin/register', (req, res) => {
   });
   writeDB(db);
   const token = signAdminToken(cleanUser);
-  res.status(201).json({ ok: true, token, username: cleanUser });
+  res.status(201).json({ ok: true, token, username: cleanUser, hasRegisteredAdmin: true });
 });
 
 app.post('/api/admin/forgot-password', (req, res) => {
@@ -291,7 +309,7 @@ app.post('/api/admin/forgot-password', (req, res) => {
     return res.json({ ok: true });
   }
 
-  if (target === ADMIN_USER.toLowerCase()) {
+  if (db.admins.length === 0 && target === ADMIN_USER.toLowerCase()) {
     db.settings = { ...SEED_SETTINGS, ...(db.settings || {}), adminPasswordHash: hashPassword(nextPass) };
     writeDB(db);
     return res.json({ ok: true });
@@ -320,6 +338,10 @@ app.post('/api/admin/change-password', requireAdmin, (req, res) => {
     db.admins[adminIdx].passwordHash = hashPassword(String(newPassword));
     writeDB(db);
     return res.json({ ok: true });
+  }
+
+  if (db.admins.length > 0) {
+    return res.status(404).json({ ok: false, error: 'Admin account not found.' });
   }
 
   const customHash = db.settings?.adminPasswordHash;

@@ -56,7 +56,8 @@ export default function AdminStudio({ onNavigateStorefront }) {
   const [adminUser, setAdminUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [authMode, setAuthMode] = useState('login');
-  const [loginForm, setLoginForm] = useState({ username: 'admin', password: '' });
+  const [hasRegisteredAdmin, setHasRegisteredAdmin] = useState(null);
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const [registerForm, setRegisterForm] = useState({ username: '', email: '', password: '', studioKey: '' });
   const [forgotForm, setForgotForm] = useState({ usernameOrEmail: '', studioKey: '', newPassword: '' });
   const [showPass, setShowPass] = useState(false);
@@ -157,6 +158,16 @@ export default function AdminStudio({ onNavigateStorefront }) {
   useEffect(() => {
     document.title = 'Aditi Boutique — Studio CMS';
     async function checkAuth() {
+      try {
+        const status = await api.adminStatus();
+        const registered = Boolean(status?.hasRegisteredAdmin);
+        setHasRegisteredAdmin(registered);
+        if (!registered) {
+          setLoginForm((prev) => (prev.username ? prev : { ...prev, username: 'admin' }));
+        }
+      } catch {
+        setHasRegisteredAdmin(null);
+      }
       const token = getAdminToken();
       if (!token) {
         setAuthChecking(false);
@@ -187,7 +198,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
       if (res.ok && res.token) {
         setAdminToken(res.token);
         setAdminUser(res.username || 'admin');
-        setLoginForm({ username: 'admin', password: '' });
+        setLoginForm({ username: '', password: '' });
         await loadAll();
       }
     } catch (err) {
@@ -202,10 +213,13 @@ export default function AdminStudio({ onNavigateStorefront }) {
     try {
       const res = await api.adminRegister(registerForm);
       if (res.ok && res.token) {
+        setHasRegisteredAdmin(true);
         setAdminToken(res.token);
         setAdminUser(res.username);
         setRegisterForm({ username: '', email: '', password: '', studioKey: '' });
+        setLoginForm({ username: '', password: '' });
         await loadAll();
+        toast('Admin account registered — default login disabled');
       }
     } catch (err) {
       setLoginError(err.message || 'Registration failed.');
@@ -527,7 +541,9 @@ export default function AdminStudio({ onNavigateStorefront }) {
                 {authMode === 'login'
                   ? 'Enter your administrator credentials to access Aditi Boutique CMS.'
                   : authMode === 'register'
-                    ? 'Create a new Studio CMS admin account using your Studio Setup Key.'
+                    ? hasRegisteredAdmin
+                      ? 'Create a new Studio CMS admin account using your Studio Setup Key.'
+                      : 'Registering replaces the default admin login (admin / aditi@2026) with your own credentials.'
                     : 'Verify your Studio Setup Key to set a new admin password.'}
               </p>
             </div>
@@ -584,7 +600,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
                   required
                   value={loginForm.username}
                   onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-                  placeholder="admin"
+                  placeholder={hasRegisteredAdmin ? 'Enter registered username or email' : 'admin'}
                   className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
                 />
               </div>
@@ -699,7 +715,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
                   required
                   value={forgotForm.usernameOrEmail}
                   onChange={(e) => setForgotForm({ ...forgotForm, usernameOrEmail: e.target.value })}
-                  placeholder="admin or email"
+                  placeholder={hasRegisteredAdmin ? 'Registered username or email' : 'admin or email'}
                   className="w-full h-11 px-3 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
                 />
               </div>
@@ -747,8 +763,14 @@ export default function AdminStudio({ onNavigateStorefront }) {
             </form>
           )}
 
-          <div className="pt-4 border-t border-[#E5E5E5] flex items-center justify-between text-[12px] text-[#666666]">
-            <span>Default: admin / aditi@2026</span>
+          <div className="pt-4 border-t border-[#E5E5E5] flex items-center justify-between gap-2 text-[12px] text-[#666666]">
+            <span>
+              {hasRegisteredAdmin === false
+                ? 'Default: admin / aditi@2026'
+                : hasRegisteredAdmin === true
+                  ? 'Default login disabled — use your registered account'
+                  : 'Studio CMS Access'}
+            </span>
             <a
               href="/"
               onClick={(e) => {

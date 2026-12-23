@@ -34,6 +34,7 @@ async function apiFetch(url, options = {}) {
 }
 
 export const api = {
+  adminStatus: () => apiFetch('/api/admin/status'),
   adminLogin: (username, password) =>
     apiFetch('/api/admin/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   adminRegister: (payload) =>
