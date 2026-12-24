@@ -9,7 +9,7 @@
       "isNew": true,
       "price": 9000,
       "originalPrice": null,
-      "stock": 15,
+      "stock": 12,
       "sizes": [
         "XS",
         "S",
@@ -48,7 +48,7 @@
       "isNew": true,
       "price": 600,
       "originalPrice": null,
-      "stock": 20,
+      "stock": 14,
       "sizes": [
         "S",
         "M",
@@ -519,12 +519,364 @@
         }
       ],
       "confirmedAt": "2026-12-07T19:30:13.631Z"
+    },
+    {
+      "orderId": "AB-962994",
+      "createdAt": "2026-12-24T17:34:36.608Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+918910574796",
+      "customerName": "Aniket Chakraborty",
+      "currency": "INR",
+      "subtotalUSD": 9000,
+      "status": "Confirmed",
+      "items": [
+        {
+          "productId": "ab-mxdnklxj",
+          "title": "Structured Merino Blazer",
+          "size": "M",
+          "color": "Espresso",
+          "qty": 1,
+          "unitPriceUSD": 9000
+        }
+      ],
+      "confirmedAt": "2026-12-24T17:35:05.683Z"
+    },
+    {
+      "orderId": "AB-762450",
+      "createdAt": "2026-12-24T18:13:35.124Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+91 8910574796",
+      "customerName": "Aniket Chakraborty",
+      "shippingAddress": {
+        "fullName": "Aniket Chakraborty",
+        "phone": "+91 8910574796",
+        "addressLine": "Banasberia dhopaght",
+        "city": "Bansberia",
+        "state": "West Bengal",
+        "pinCode": "712502"
+      },
+      "currency": "INR",
+      "subtotal": 9600,
+      "discountCode": "ANIKET",
+      "discountAmount": 2400,
+      "shippingCharge": 0,
+      "gstPercent": 5,
+      "gstInclusive": true,
+      "gstAmount": 343,
+      "total": 7200,
+      "subtotalUSD": 7200,
+      "paymentMethod": "COD",
+      "paymentStatus": "Pending on Delivery",
+      "upiReference": null,
+      "status": "Processing",
+      "statusHistory": [
+        {
+          "status": "Pending Confirmation",
+          "at": "2026-12-24T18:13:35.124Z"
+        },
+        {
+          "status": "Confirmed",
+          "at": "2026-12-24T18:15:01.374Z"
+        },
+        {
+          "status": "Packed",
+          "at": "2026-12-24T18:27:57.492Z"
+        },
+        {
+          "status": "Shipped",
+          "at": "2026-12-24T18:28:08.196Z"
+        },
+        {
+          "status": "Out for Delivery",
+          "at": "2026-12-24T18:28:16.299Z"
+        },
+        {
+          "status": "Delivered",
+          "at": "2026-12-24T18:28:29.215Z"
+        },
+        {
+          "status": "Cancelled",
+          "at": "2026-12-24T18:28:54.787Z"
+        },
+        {
+          "status": "Processing",
+          "at": "2026-12-24T18:42:41.241Z"
+        }
+      ],
+      "courierName": "Delhivery",
+      "trackingNumber": "762450",
+      "items": [
+        {
+          "productId": "ab-mxdnklxj",
+          "sku": "AB-TLR-002",
+          "title": "Structured Merino Blazer",
+          "size": "M",
+          "color": "Espresso",
+          "qty": 1,
+          "unitPriceUSD": 9000,
+          "unitPrice": 9000
+        },
+        {
+          "productId": "ab-mxdlwqfe",
+          "sku": "AB-OUT-001",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "M",
+          "color": "Crisp White",
+          "qty": 1,
+          "unitPriceUSD": 600,
+          "unitPrice": 600
+        }
+      ],
+      "updatedAt": "2026-12-24T18:43:42.427Z",
+      "confirmedAt": "2026-12-24T18:15:01.374Z",
+      "deliveredAt": "2026-12-24T18:28:29.215Z",
+      "officialTrackingUrl": "https://www.delhivery.com/track/package/762450",
+      "trackingUpdatedAt": "2026-12-24T18:43:42.427Z",
+      "trackingUrl": null
+    },
+    {
+      "orderId": "AB-628588",
+      "createdAt": "2026-12-24T18:47:38.293Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+91 8910574796",
+      "customerName": "Aniket Chakraborty",
+      "shippingAddress": {
+        "fullName": "Aniket Chakraborty",
+        "phone": "+91 8910574796",
+        "addressLine": "Banasberia dhopaght",
+        "city": "Bansberia",
+        "state": "West Bengal",
+        "pinCode": "712502"
+      },
+      "currency": "INR",
+      "subtotal": 9000,
+      "discountCode": null,
+      "discountAmount": 0,
+      "shippingCharge": 0,
+      "gstPercent": 5,
+      "gstInclusive": true,
+      "gstAmount": 429,
+      "total": 9000,
+      "subtotalUSD": 9000,
+      "paymentMethod": "COD",
+      "paymentStatus": "Pending on Delivery",
+      "upiReference": null,
+      "status": "Delivered",
+      "statusHistory": [
+        {
+          "status": "Pending Confirmation",
+          "at": "2026-12-24T18:47:38.293Z"
+        },
+        {
+          "status": "Confirmed",
+          "at": "2026-12-24T18:51:17.375Z"
+        },
+        {
+          "status": "Processing",
+          "at": "2026-12-24T18:51:31.221Z"
+        },
+        {
+          "status": "Shipped",
+          "at": "2026-12-24T18:51:40.837Z"
+        },
+        {
+          "status": "Out for Delivery",
+          "at": "2026-12-24T18:51:49.417Z"
+        },
+        {
+          "status": "Delivered",
+          "at": "2026-12-24T18:51:55.438Z"
+        }
+      ],
+      "courierName": null,
+      "trackingNumber": null,
+      "trackingUrl": null,
+      "officialTrackingUrl": null,
+      "trackingUpdatedAt": "2026-12-24T18:51:55.438Z",
+      "items": [
+        {
+          "productId": "ab-mxdnklxj",
+          "sku": "AB-TLR-002",
+          "title": "Structured Merino Blazer",
+          "size": "M",
+          "color": "Espresso",
+          "qty": 1,
+          "unitPriceUSD": 9000,
+          "unitPrice": 9000
+        }
+      ],
+      "confirmedAt": "2026-12-24T18:51:17.375Z",
+      "updatedAt": "2026-12-24T18:51:55.438Z",
+      "deliveredAt": "2026-12-24T18:51:55.438Z"
+    },
+    {
+      "orderId": "AB-137939",
+      "createdAt": "2026-12-24T18:58:58.891Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+91 8910574796",
+      "customerName": "Aniket Chakraborty",
+      "shippingAddress": {
+        "fullName": "Aniket Chakraborty",
+        "phone": "+91 8910574796",
+        "addressLine": "Banasberia dhopaght",
+        "city": "Bansberia",
+        "state": "West Bengal",
+        "pinCode": "712502"
+      },
+      "currency": "INR",
+      "subtotal": 3000,
+      "discountCode": "ANIKET",
+      "discountAmount": 750,
+      "shippingCharge": 0,
+      "gstPercent": 5,
+      "gstInclusive": true,
+      "gstAmount": 107,
+      "total": 2250,
+      "subtotalUSD": 2250,
+      "paymentMethod": "UPI",
+      "paymentStatus": "Paid",
+      "upiReference": "8420755207@ybl",
+      "status": "Delivered",
+      "statusHistory": [
+        {
+          "status": "Pending Confirmation",
+          "at": "2026-12-24T18:58:58.891Z"
+        },
+        {
+          "status": "Confirmed",
+          "at": "2026-12-24T19:00:14.005Z"
+        },
+        {
+          "status": "Shipped",
+          "at": "2026-12-24T19:00:19.055Z"
+        },
+        {
+          "status": "Delivered",
+          "at": "2026-12-24T19:00:24.402Z"
+        },
+        {
+          "status": "Shipped",
+          "at": "2026-12-24T19:16:06.920Z"
+        },
+        {
+          "status": "Out for Delivery",
+          "at": "2026-12-24T19:16:08.987Z"
+        },
+        {
+          "status": "Delivered",
+          "at": "2026-12-24T19:16:11.122Z"
+        }
+      ],
+      "courierName": null,
+      "trackingNumber": null,
+      "trackingUrl": null,
+      "officialTrackingUrl": null,
+      "trackingUpdatedAt": "2026-12-24T19:16:11.122Z",
+      "items": [
+        {
+          "productId": "ab-mxdlwqfe",
+          "sku": "AB-OUT-001",
+          "title": "Double-Breasted Wool Trench Coat",
+          "size": "L",
+          "color": "Crisp White",
+          "qty": 5,
+          "unitPriceUSD": 600,
+          "unitPrice": 600
+        }
+      ],
+      "updatedAt": "2026-12-24T19:16:11.122Z",
+      "confirmedAt": "2026-12-24T19:00:14.005Z",
+      "shippedAt": "2026-12-24T19:00:19.055Z",
+      "deliveredAt": "2026-12-24T19:00:24.402Z",
+      "outForDeliveryAt": "2026-12-24T19:16:08.987Z"
+    },
+    {
+      "orderId": "AB-428627",
+      "createdAt": "2026-12-24T19:16:53.132Z",
+      "customerEmail": "aniketpom8982@gmail.com",
+      "customerPhone": "+91 8910574796",
+      "customerName": "Aniket Chakraborty",
+      "shippingAddress": {
+        "fullName": "Aniket Chakraborty",
+        "phone": "+91 8910574796",
+        "addressLine": "Banasberia dhopaght",
+        "city": "Bansberia",
+        "state": "West Bengal",
+        "pinCode": "712502"
+      },
+      "currency": "INR",
+      "subtotal": 9000,
+      "discountCode": null,
+      "discountAmount": 0,
+      "shippingCharge": 0,
+      "gstPercent": 5,
+      "gstInclusive": true,
+      "gstAmount": 429,
+      "total": 9000,
+      "subtotalUSD": 9000,
+      "paymentMethod": "COD",
+      "paymentStatus": "Paid",
+      "upiReference": null,
+      "status": "Delivered",
+      "statusHistory": [
+        {
+          "status": "Pending Confirmation",
+          "at": "2026-12-24T19:16:53.132Z"
+        },
+        {
+          "status": "Confirmed",
+          "at": "2026-12-24T19:17:15.581Z"
+        },
+        {
+          "status": "Delivered",
+          "at": "2026-12-24T19:17:41.501Z"
+        },
+        {
+          "status": "Shipped",
+          "at": "2026-12-24T19:17:56.619Z"
+        },
+        {
+          "status": "Out for Delivery",
+          "at": "2026-12-24T19:17:57.941Z"
+        },
+        {
+          "status": "Delivered",
+          "at": "2026-12-24T19:17:59.401Z"
+        }
+      ],
+      "courierName": null,
+      "trackingNumber": null,
+      "trackingUrl": null,
+      "officialTrackingUrl": null,
+      "trackingUpdatedAt": "2026-12-24T19:17:59.401Z",
+      "items": [
+        {
+          "productId": "ab-mxdnklxj",
+          "sku": "AB-TLR-002",
+          "title": "Structured Merino Blazer",
+          "size": "L",
+          "color": "Espresso",
+          "qty": 1,
+          "unitPriceUSD": 9000,
+          "unitPrice": 9000
+        }
+      ],
+      "confirmedAt": "2026-12-24T19:17:15.581Z",
+      "updatedAt": "2026-12-24T19:18:26.441Z",
+      "deliveredAt": "2026-12-24T19:17:41.501Z",
+      "shippedAt": "2026-12-24T19:17:56.619Z",
+      "outForDeliveryAt": "2026-12-24T19:17:57.941Z"
     }
   ],
-  "newsletter": [],
+  "newsletter": [
+    {
+      "email": "aniketpom8982@gmail.com",
+      "subscribedAt": "2026-12-24T18:00:21.055Z"
+    }
+  ],
   "settings": {
     "brandName": "Aditi Boutique",
-    "logoUrl": "/uploads/Logo--1--1798025697198.png",
+    "logoUrl": "/uploads/LogoBrand-1798133620138.png",
     "heroEyebrow": "TOP COLLECTION FOR YOU",
     "heroHeadline": "Quiet Luxury. Bold Identity.",
     "heroSubcopy": "Precision-cut Outerwear And Fine-gauge Knitwear Crafted From Natural Fibers.",
@@ -565,7 +917,22 @@
         }
       ]
     },
-    "freeShippingThresholdUSD": 1000,
+    "freeShippingThresholdUSD": 100,
+    "shippingChargeINR": 149,
+    "gstPercent": 5,
+    "gstInclusive": true,
+    "codEnabled": true,
+    "upiId": "8910574796-2@ybl",
+    "upiMerchantName": "Aditi Boutique",
+    "coupons": [
+      {
+        "code": "ANIKET",
+        "type": "percent",
+        "value": 25,
+        "minOrder": 500,
+        "active": true
+      }
+    ],
     "defaultCurrency": "INR",
     "adminWhatsApp": "8420755207",
     "footerCopyright": "© 2026 Aditi Boutique. All rights reserved. By Aniket Chakraborty",
@@ -586,5 +953,8 @@
       "passwordHash": "7633203e95e55da2a6dd3b859902da84:566d816fb7f267b80b3bab64646f6a79b956de2c5d83bff395deecc800a21964e4203973f0daabf384f9fac139b05978bbf21d186c23ee55ed96356137644fa1",
       "createdAt": "2026-12-23T11:34:14.248Z"
     }
-  ]
+  ],
+  "carts": {
+    "c_my1v7ckx_3nhvwcve": []
+  }
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Download,
   ExternalLink,
@@ -8,6 +9,7 @@ import {
   Lock,
   LogOut,
   Plus,
+  Search,
   Send,
   Trash2,
   Upload,
@@ -16,11 +18,16 @@ import {
 import { api, getAdminToken, setAdminToken } from '../lib/api';
 import {
   ALL_SIZES,
+  ORDER_STATUSES,
+  PAYMENT_STATUSES,
   fileToDataUrl,
   fileToProductDataUrl,
   formatINR,
   getColorNameFromHex,
+  isValidUpiId,
+  validateImageFile,
 } from '../lib/constants';
+import { COURIER_NAMES, getOfficialTrackingUrl } from '../lib/couriers';
 
 const DEFAULT_CATEGORIES = ['Outerwear', 'Knitwear', 'Tailoring', 'Accessories', 'Collections'];
 
@@ -71,7 +78,20 @@ export default function AdminStudio({ onNavigateStorefront }) {
   const [customers, setCustomers] = useState([]);
   const [orders, setOrders] = useState([]);
   const [uploads, setUploads] = useState([]);
+  const [storageInfo, setStorageInfo] = useState({ mode: 'local', persistent: true, label: 'Persistent Local Disk (/uploads)' });
+  const [adminStats, setAdminStats] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [toastMsg, setToastMsg] = useState('');
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [deletingProductId, setDeletingProductId] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [updatingOrderId, setUpdatingOrderId] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [productCatFilter, setProductCatFilter] = useState('All');
+  const [uploadingSlot, setUploadingSlot] = useState('');
+  const [brokenImgIds, setBrokenImgIds] = useState({});
+  const [orderDrafts, setOrderDrafts] = useState({});
+  const [newCoupon, setNewCoupon] = useState({ code: '', type: 'percent', value: '', minOrder: '' });
 
   // Product modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -81,6 +101,13 @@ export default function AdminStudio({ onNavigateStorefront }) {
   const [settingsForm, setSettingsForm] = useState({
     brandName: 'Aditi Boutique',
     freeShippingThresholdUSD: 2500,
+    shippingChargeINR: 149,
+    gstPercent: 5,
+    gstInclusive: true,
+    codEnabled: true,
+    upiId: '',
+    upiMerchantName: 'Aditi Boutique',
+    coupons: [],
     logoUrl: '',
     heroEyebrow: '',
     heroCtaText: '',
@@ -106,53 +133,78 @@ export default function AdminStudio({ onNavigateStorefront }) {
   }
 
   async function loadAll() {
-    const [pList, sObj, cList, oList, uList] = await Promise.all([
-      api.getProducts().catch(() => []),
-      api.getSettings().catch(() => ({})),
-      api.getCustomers().catch(() => []),
-      api.getOrders().catch(() => []),
-      api.getUploads().catch(() => []),
-    ]);
-    setProducts(pList);
-    setSettings(sObj);
-    setCustomers(cList);
-    setOrders(oList);
-    setUploads(uList);
+    setLoadError('');
+    try {
+      const [pList, sObj, cList, oList, uRes, stats] = await Promise.all([
+        api.getProducts(),
+        api.getSettings(),
+        api.getCustomers(),
+        api.getOrders(),
+        api.getUploads(),
+        api.adminStats(),
+      ]);
+      const uList = Array.isArray(uRes) ? uRes : uRes?.uploads || [];
+      setProducts(pList);
+      setSettings(sObj);
+      setCustomers(cList);
+      setOrders(oList);
+      setUploads(uList);
+      setBrokenImgIds({});
+      if (uRes?.storage) setStorageInfo(uRes.storage);
+      if (stats) setAdminStats(stats);
 
-    const slides =
-      Array.isArray(sObj.heroImages) && sObj.heroImages.length
-        ? sObj.heroImages
-        : sObj.heroImage
-          ? [sObj.heroImage]
-          : [];
-    const hasSavedCats = Array.isArray(sObj.categories);
-    const productCats = (Array.isArray(pList) ? pList : [])
-      .map((p) => String(p?.category || '').trim())
-      .filter(Boolean);
-    const mergedCategories = hasSavedCats
-      ? sObj.categories.filter(Boolean)
-      : Array.from(
-        new Set(['Outerwear', 'Knitwear', 'Tailoring', 'Accessories', ...productCats])
-      ).filter((c) => c && !['All', 'New Arrivals', 'Women', 'Men', 'Collections'].includes(c));
-    setSettingsForm({
-      brandName: sObj.brandName || '',
-      freeShippingThresholdUSD: sObj.freeShippingThresholdUSD ?? 2500,
-      logoUrl: sObj.logoUrl || '',
-      heroEyebrow: sObj.heroEyebrow || '',
-      heroCtaText: sObj.heroCtaText || '',
-      heroHeadline: sObj.heroHeadline || '',
-      heroSubcopy: sObj.heroSubcopy || '',
-      heroImages: slides,
-      heroSwipeMs: sObj.heroSwipeMs ?? 5000,
-      builtinCategories: Array.isArray(sObj.builtinCategories)
-        ? sObj.builtinCategories
-        : ['All', 'New Arrivals', 'Women', 'Men'],
-      categories: mergedCategories,
-      categoryMenus: sObj.categoryMenus && typeof sObj.categoryMenus === 'object' ? sObj.categoryMenus : {},
-      adminWhatsApp: sObj.adminWhatsApp || '',
-      newsletterCopy: sObj.newsletterCopy || '',
-      footerCopyright: sObj.footerCopyright || '',
-    });
+      const slides =
+        Array.isArray(sObj.heroImages) && sObj.heroImages.length
+          ? sObj.heroImages
+          : sObj.heroImage
+            ? [sObj.heroImage]
+            : [];
+      const hasSavedCats = Array.isArray(sObj.categories);
+      const productCats = (Array.isArray(pList) ? pList : [])
+        .map((p) => String(p?.category || '').trim())
+        .filter(Boolean);
+      const mergedCategories = hasSavedCats
+        ? sObj.categories.filter(Boolean)
+        : Array.from(
+            new Set(['Outerwear', 'Knitwear', 'Tailoring', 'Accessories', ...productCats])
+          ).filter((c) => c && !['All', 'New Arrivals', 'Women', 'Men', 'Collections'].includes(c));
+      setSettingsForm({
+        brandName: sObj.brandName || '',
+        freeShippingThresholdUSD: sObj.freeShippingThresholdUSD ?? 2500,
+        shippingChargeINR: sObj.shippingChargeINR ?? 149,
+        gstPercent: sObj.gstPercent ?? 5,
+        gstInclusive: sObj.gstInclusive !== false,
+        codEnabled: sObj.codEnabled !== false,
+        upiId: sObj.upiId || '',
+        upiMerchantName: sObj.upiMerchantName || sObj.brandName || 'Aditi Boutique',
+        coupons: Array.isArray(sObj.coupons) ? sObj.coupons : [],
+        logoUrl: sObj.logoUrl || '',
+        heroEyebrow: sObj.heroEyebrow || '',
+        heroCtaText: sObj.heroCtaText || '',
+        heroHeadline: sObj.heroHeadline || '',
+        heroSubcopy: sObj.heroSubcopy || '',
+        heroImages: slides,
+        heroSwipeMs: sObj.heroSwipeMs ?? 5000,
+        builtinCategories: Array.isArray(sObj.builtinCategories)
+          ? sObj.builtinCategories
+          : ['All', 'New Arrivals', 'Women', 'Men'],
+        categories: mergedCategories,
+        categoryMenus: sObj.categoryMenus && typeof sObj.categoryMenus === 'object' ? sObj.categoryMenus : {},
+        adminWhatsApp: sObj.adminWhatsApp || '',
+        newsletterCopy: sObj.newsletterCopy || '',
+        footerCopyright: sObj.footerCopyright || '',
+      });
+    } catch (err) {
+      if (err?.status === 401) {
+        setAdminToken('');
+        setAdminUser(null);
+        setLoginError('Session expired. Please sign in again.');
+        return;
+      }
+      const msg = err?.message || 'Failed to load Studio CMS data.';
+      setLoadError(msg);
+      toast(msg);
+    }
   }
 
   useEffect(() => {
@@ -259,8 +311,13 @@ export default function AdminStudio({ onNavigateStorefront }) {
 
   function openProductModal(p = null) {
     if (!p) {
+      const defaultCat =
+        Array.isArray(settings.categories) && settings.categories.length
+          ? settings.categories[0]
+          : DEFAULT_CATEGORIES[0];
       setForm({
         ...EMPTY_PRODUCT,
+        category: defaultCat,
         saleColor: settings.saleBadgeColor || '#DC2626',
         colors: [{ name: 'Obsidian', hex: '#111111', images: ['', '', '', ''] }],
       });
@@ -340,44 +397,47 @@ export default function AdminStudio({ onNavigateStorefront }) {
       description: form.description,
     };
 
+    setSavingProduct(true);
     try {
       if (form.id) {
         await api.updateProduct(form.id, payload);
-        toast('Product updated');
+        toast('Product updated in database');
       } else {
         await api.createProduct(payload);
-        toast('Product added');
+        toast('Product saved to database');
       }
       setModalOpen(false);
-      loadAll();
+      await loadAll();
     } catch (err) {
       toast(err.message || 'Save failed');
+    } finally {
+      setSavingProduct(false);
     }
   }
 
   async function handleDeleteProduct(p) {
     if (!window.confirm('Delete this product from the catalog?')) return;
+    setDeletingProductId(p.id);
     try {
       await api.deleteProduct(p.id);
-      const urls = new Set([p.primaryImage, p.secondaryImage, ...(p.galleryImages || [])]);
-      (p.colors || []).forEach((c) => {
-        if (c.image) urls.add(c.image);
-        (c.images || []).forEach((u) => urls.add(u));
-      });
-      await Promise.all(
-        Array.from(urls)
-          .filter((u) => typeof u === 'string' && u.startsWith('/uploads/'))
-          .map((u) => api.deleteUpload(u).catch(() => { }))
-      );
-      toast('Product deleted');
-      loadAll();
+      toast('Product deleted from database');
+      await loadAll();
     } catch (err) {
       toast(err.message || 'Delete failed');
+    } finally {
+      setDeletingProductId('');
     }
   }
 
   async function handleColorSlotUpload(colorIdx, slotIdx, file) {
     if (!file) return;
+    const validationErr = validateImageFile(file);
+    if (validationErr) {
+      toast(validationErr);
+      return;
+    }
+    const key = `${colorIdx}-${slotIdx}`;
+    setUploadingSlot(key);
     try {
       const dataUrl = await fileToProductDataUrl(file, 900, 1200);
       const data = await api.uploadImage(file.name, dataUrl);
@@ -391,18 +451,59 @@ export default function AdminStudio({ onNavigateStorefront }) {
             return { ...c, images: nextImgs };
           }),
         }));
-        api.getUploads().then(setUploads).catch(() => { });
-        toast('Color photo fitted to 900 × 1200 px & uploaded');
+        api.getUploads()
+          .then((res) => {
+            setUploads(Array.isArray(res) ? res : res?.uploads || []);
+            if (res?.storage) setStorageInfo(res.storage);
+          })
+          .catch(() => {});
+        toast(
+          data.storage === 'cloudinary'
+            ? 'Color photo uploaded to Cloudinary'
+            : data.persistent === false
+              ? 'Uploaded to temporary storage (/tmp)'
+              : 'Color photo fitted (900 × 1200) & saved'
+        );
       } else {
-        toast('Photo upload failed');
+        toast(data.error || 'Photo upload failed');
       }
     } catch (err) {
       toast(err.message || 'Photo upload failed');
+    } finally {
+      setUploadingSlot('');
+    }
+  }
+
+  async function handleDirectLibraryUpload(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    let uploadedCount = 0;
+    for (const file of files) {
+      const validationErr = validateImageFile(file);
+      if (validationErr) {
+        toast(`${file.name}: ${validationErr}`);
+        continue;
+      }
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        const data = await api.uploadImage(file.name, dataUrl);
+        if (data.ok && data.url) uploadedCount += 1;
+      } catch (err) {
+        toast(err.message || `Upload failed for ${file.name}`);
+      }
+    }
+    if (uploadedCount > 0) {
+      toast(`${uploadedCount} photo(s) uploaded`);
+      loadAll();
     }
   }
 
   async function handleSettingsSubmit(e) {
     e.preventDefault();
+    if (!isValidUpiId(settingsForm.upiId)) {
+      toast('Invalid UPI ID format (example: aditiboutique@upi)');
+      return;
+    }
     const cleanedSlides = settingsForm.heroImages.map((u) => u.trim()).filter(Boolean);
     const cleanedCategories = settingsForm.categories
       .map((c) => c.trim())
@@ -427,7 +528,14 @@ export default function AdminStudio({ onNavigateStorefront }) {
     });
     const payload = {
       brandName: settingsForm.brandName,
-      freeShippingThresholdUSD: Number(settingsForm.freeShippingThresholdUSD || 2500),
+      freeShippingThresholdUSD: Number(settingsForm.freeShippingThresholdUSD || 0),
+      shippingChargeINR: Number(settingsForm.shippingChargeINR || 0),
+      gstPercent: Number(settingsForm.gstPercent || 0),
+      gstInclusive: Boolean(settingsForm.gstInclusive),
+      codEnabled: Boolean(settingsForm.codEnabled),
+      upiId: String(settingsForm.upiId || '').trim(),
+      upiMerchantName: String(settingsForm.upiMerchantName || settingsForm.brandName || 'Aditi Boutique').trim(),
+      coupons: Array.isArray(settingsForm.coupons) ? settingsForm.coupons : [],
       logoUrl: settingsForm.logoUrl,
       heroEyebrow: settingsForm.heroEyebrow,
       heroHeadline: settingsForm.heroHeadline,
@@ -443,12 +551,15 @@ export default function AdminStudio({ onNavigateStorefront }) {
       newsletterCopy: settingsForm.newsletterCopy,
       footerCopyright: settingsForm.footerCopyright,
     };
+    setSavingSettings(true);
     try {
       await api.saveSettings(payload);
-      toast('Website settings saved');
-      loadAll();
+      toast('Website settings saved to database');
+      await loadAll();
     } catch (err) {
       toast(err.message || 'Failed to save settings');
+    } finally {
+      setSavingSettings(false);
     }
   }
 
@@ -457,57 +568,60 @@ export default function AdminStudio({ onNavigateStorefront }) {
     if (!files.length) return;
     const uploaded = [];
     for (const file of files) {
-      const dataUrl = await fileToDataUrl(file);
-      const data = await api.uploadImage(file.name, dataUrl);
-      if (data.ok && data.url) uploaded.push(data.url);
+      const validationErr = validateImageFile(file);
+      if (validationErr) {
+        toast(`${file.name}: ${validationErr}`);
+        continue;
+      }
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        const data = await api.uploadImage(file.name, dataUrl);
+        if (data.ok && data.url) uploaded.push(data.url);
+      } catch (err) {
+        toast(err.message || `Failed to upload ${file.name}`);
+      }
     }
     if (uploaded.length) {
       setSettingsForm((prev) => ({
         ...prev,
         heroImages: [...prev.heroImages, ...uploaded],
       }));
-      toast(`${uploaded.length} lookbook slide(s) uploaded`);
+      toast(`${uploaded.length} lookbook slide(s) uploaded — click Save Website Settings`);
     }
   }
 
-  async function handleOrderStatus(order, status) {
+  async function handleOrderUpdate(order, patch, openWhatsApp = false) {
+    setUpdatingOrderId(order.orderId);
     try {
-      await api.updateOrderStatus(order.orderId, status);
-      toast(`Order #${order.orderId} marked ${status}`);
-      if (status === 'Confirmed') {
-        const clientPhone = (order.customerPhone || '').replace(/[^0-9]/g, '');
-        const itemsSummary = order.items.map((i) => `${i.qty}x ${i.title} (${i.size})`).join(', ');
-        const msg = [
-          'Aditi Boutique — Order Confirmed',
-          order.customerName ? `Hello ${order.customerName},` : 'Hello,',
-          `Your order #${order.orderId} has been confirmed!`,
-          `Items: ${itemsSummary}`,
-          `Total: ${formatINR(order.subtotalUSD)}`,
-          'Thank you for shopping with Aditi Boutique.',
-        ].join('\n');
-        const url = clientPhone
-          ? `https://wa.me/${clientPhone}?text=${encodeURIComponent(msg)}`
-          : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-        window.open(url, '_blank', 'noopener');
+      await api.updateOrderStatus(order.orderId, patch);
+      toast(`Order #${order.orderId} saved`);
+      if (openWhatsApp) {
+        window.open(buildClientWhatsAppUrl(order), '_blank', 'noopener');
       }
-      loadAll();
+      await loadAll();
     } catch (err) {
       toast(err.message || 'Order update failed');
+    } finally {
+      setUpdatingOrderId('');
     }
   }
 
   function buildClientWhatsAppUrl(order) {
-    const clientPhone = (order.customerPhone || '').replace(/[^0-9]/g, '');
-    const itemsSummary = order.items.map((i) => `${i.qty}x ${i.title} (${i.size})`).join(', ');
+    const clientPhone = (order.customerPhone || order.shippingAddress?.phone || '').replace(/[^0-9]/g, '');
+    const itemsSummary = (order.items || []).map((i) => `${i.qty}x ${i.title} (${i.size})`).join(', ');
+    const totalAmt = order.total ?? order.subtotalUSD ?? 0;
     const text = encodeURIComponent(
       [
-        'Aditi Boutique — Order Confirmed',
+        'Aditi Boutique — Order Update',
         order.customerName ? `Hello ${order.customerName},` : 'Hello,',
-        `Your order #${order.orderId} has been confirmed!`,
+        `Your order #${order.orderId} status: ${order.status}`,
         `Items: ${itemsSummary}`,
-        `Total: ${formatINR(order.subtotalUSD)}`,
+        `Total: ${formatINR(totalAmt)}`,
+        order.trackingNumber ? `Tracking: ${order.courierName || 'Courier'} (${order.trackingNumber})` : '',
         'Thank you for shopping with Aditi Boutique.',
-      ].join('\n')
+      ]
+        .filter(Boolean)
+        .join('\n')
     );
     return clientPhone ? `https://wa.me/${clientPhone}?text=${text}` : `https://wa.me/?text=${text}`;
   }
@@ -834,11 +948,12 @@ export default function AdminStudio({ onNavigateStorefront }) {
       <nav className="border-b border-[#E5E5E5] bg-[#F7F7F7]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 flex items-center gap-2 overflow-x-auto no-scrollbar py-3">
           {[
-            { id: 'products', label: 'Products' },
+            { id: 'overview', label: 'Overview' },
+            { id: 'products', label: `Products (${products.length})` },
             { id: 'settings', label: 'Website Settings' },
-            { id: 'clients', label: 'Clients (Excel)' },
-            { id: 'orders', label: 'Orders' },
-            { id: 'uploads', label: 'Uploaded Photos' },
+            { id: 'clients', label: `Clients (${customers.length})` },
+            { id: 'orders', label: `Orders (${orders.length})` },
+            { id: 'uploads', label: `Uploaded Photos (${uploads.length})` },
           ].map((t) => {
             const active = activeTab === t.id;
             return (
@@ -859,14 +974,147 @@ export default function AdminStudio({ onNavigateStorefront }) {
       </nav>
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-16 py-6 sm:py-8">
+        {loadError && (
+          <div className="mb-6 p-3.5 bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-[13px] rounded-[2px] flex items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={loadAll}
+              className="px-3 h-8 border border-[#DC2626] text-[12px] font-medium rounded-[2px] shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Overview Tab */}
+        {activeTab === 'overview' && (
+          <section className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="heading-tight text-[22px] font-semibold">Sales &amp; Boutique Overview</h1>
+                <p className="text-[13px] text-[#666666] mt-0.5">
+                  Live metrics calculated directly from your database.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadAll}
+                className="h-9 px-4 border border-[#E5E5E5] hover:border-[#111111] text-[12px] font-medium rounded-[2px] self-start"
+              >
+                Refresh Metrics
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-5 border border-[#E5E5E5] bg-white rounded-[2px]">
+                <span className="text-[11px] uppercase tracking-wider text-[#666666]">Total Sales (Active)</span>
+                <p className="heading-tight text-[24px] font-semibold mt-1 tabular-nums">
+                  {formatINR(adminStats?.totalRevenue ?? 0)}
+                </p>
+              </div>
+              <div className="p-5 border border-[#E5E5E5] bg-white rounded-[2px]">
+                <span className="text-[11px] uppercase tracking-wider text-[#666666]">Orders</span>
+                <p className="heading-tight text-[24px] font-semibold mt-1 tabular-nums">
+                  {adminStats?.totalOrders ?? orders.length}
+                </p>
+                <p className="text-[11px] text-[#666666] mt-1 tabular-nums">
+                  {adminStats?.pendingOrders ?? 0} pending · {adminStats?.deliveredOrders ?? 0} delivered
+                </p>
+              </div>
+              <div className="p-5 border border-[#E5E5E5] bg-white rounded-[2px]">
+                <span className="text-[11px] uppercase tracking-wider text-[#666666]">Inventory</span>
+                <p className="heading-tight text-[24px] font-semibold mt-1 tabular-nums">
+                  {adminStats?.totalProducts ?? products.length}
+                </p>
+                <p className="text-[11px] text-[#666666] mt-1 tabular-nums">
+                  {adminStats?.lowStockCount ?? 0} low stock · {adminStats?.outOfStockCount ?? 0} out of stock
+                </p>
+              </div>
+              <div className="p-5 border border-[#E5E5E5] bg-white rounded-[2px]">
+                <span className="text-[11px] uppercase tracking-wider text-[#666666]">Registered Clients</span>
+                <p className="heading-tight text-[24px] font-semibold mt-1 tabular-nums">
+                  {adminStats?.totalCustomers ?? customers.length}
+                </p>
+                <p className="text-[11px] text-[#666666] mt-1 tabular-nums">
+                  {adminStats?.newsletterCount ?? 0} newsletter subscriber(s)
+                </p>
+              </div>
+            </div>
+
+            <div
+              className={`p-4 border rounded-[2px] flex items-start gap-3 text-[13px] ${
+                storageInfo.persistent
+                  ? 'bg-[#F7F7F7] border-[#E5E5E5] text-[#111111]'
+                  : 'bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]'
+              }`}
+            >
+              {!storageInfo.persistent && <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
+              <div>
+                <p className="font-medium">
+                  Database: {adminStats?.database?.label || 'Checking...'} · Image Storage: {storageInfo.label}
+                </p>
+                <p className="text-[12px] text-[#666666] mt-0.5">
+                  {storageInfo.mode === 'cloudinary'
+                    ? 'Uploads are stored permanently in Cloudinary cloud storage.'
+                    : storageInfo.mode === 'neon-postgres'
+                      ? 'All products, settings, orders, and uploaded images are stored permanently in Neon PostgreSQL.'
+                      : storageInfo.persistent
+                        ? 'Uploads are saved permanently on local disk in /uploads. Set DATABASE_URL to connect Neon PostgreSQL.'
+                        : 'Serverless disk is temporary. Link DATABASE_URL (Neon PostgreSQL) before publishing live changes.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-medium">India Checkout Status</p>
+                <p className="text-[12px] text-[#666666] mt-0.5">
+                  COD: {settings.codEnabled !== false ? 'Enabled' : 'Disabled'} · UPI:{' '}
+                  {settings.upiId ? `Enabled (${settings.upiId})` : 'Not configured (configure UPI ID in Website Settings)'} ·
+                  GST: {settings.gstPercent ?? 5}% ({settings.gstInclusive !== false ? 'inclusive' : 'added at checkout'})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="h-9 px-3.5 border border-[#E5E5E5] hover:border-[#111111] text-[12px] font-medium rounded-[2px]"
+              >
+                Configure Settings
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* Products Tab */}
-        {activeTab === 'products' && (
+        {activeTab === 'products' && (() => {
+          const allAdminCats = Array.from(
+            new Set([
+              'All',
+              ...(Array.isArray(settings.categories) ? settings.categories : []),
+              ...products.map((p) => p.category).filter(Boolean),
+            ])
+          );
+          const pq = productSearch.trim().toLowerCase();
+          const filteredAdminProducts = products.filter((p) => {
+            if (productCatFilter !== 'All' && p.category !== productCatFilter) return false;
+            if (
+              pq &&
+              !String(p.title || '').toLowerCase().includes(pq) &&
+              !String(p.sku || '').toLowerCase().includes(pq) &&
+              !String(p.category || '').toLowerCase().includes(pq)
+            ) {
+              return false;
+            }
+            return true;
+          });
+          return (
           <section className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h1 className="heading-tight text-[22px] font-semibold">Products, Photos &amp; Pricing</h1>
                 <p className="text-[13px] text-[#666666] mt-0.5">
-                  Upload up to 4 photos per color, adjust INR prices, or add new garments to the storefront.
+                  Upload up to 4 photos per color, manage stock, adjust INR prices, or add new garments.
                 </p>
               </div>
               <button
@@ -879,17 +1127,65 @@ export default function AdminStudio({ onNavigateStorefront }) {
               </button>
             </div>
 
-            {products.length === 0 ? (
+            {products.length > 0 && (
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-[#666666] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Search products by title, SKU, or category..."
+                    className="w-full h-10 pl-9 pr-3 border border-[#E5E5E5] rounded-[2px] text-[13px] focus:border-[#111111] focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={productCatFilter}
+                  onChange={(e) => setProductCatFilter(e.target.value)}
+                  className="h-10 px-3 border border-[#E5E5E5] rounded-[2px] bg-white text-[13px]"
+                >
+                  {allAdminCats.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat === 'All' ? 'All Categories' : cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {filteredAdminProducts.length === 0 ? (
               <div className="py-14 text-center border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px]">
-                <p className="text-[15px] font-medium text-[#111111]">No products in database yet.</p>
-                <p className="text-[13px] text-[#666666] mt-1">Click "Add New Product" to create your first garment.</p>
+                <p className="text-[15px] font-medium text-[#111111]">
+                  {products.length === 0 ? 'No products in database yet.' : 'No products match your search.'}
+                </p>
+                <p className="text-[13px] text-[#666666] mt-1">
+                  {products.length === 0
+                    ? 'Click "Add New Product" to create your first garment.'
+                    : 'Try clearing the search or category filter.'}
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {products.map((p) => (
+                {filteredAdminProducts.map((p) => {
+                  const stockQty = Math.floor(Number(p.stock ?? 0));
+                  const imgMissing = Boolean(brokenImgIds[p.id]);
+                  return (
                   <div key={p.id} className="border border-[#E5E5E5] rounded-[2px] bg-white overflow-hidden flex flex-col">
                     <div className="aspect-[3/4] w-full bg-[#F7F7F7] relative overflow-hidden">
-                      <img src={p.primaryImage} alt={p.title} className="w-full h-full object-cover object-center" />
+                      {imgMissing || !p.primaryImage ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-[#666666]">
+                          <AlertTriangle className="w-6 h-6 mb-2 text-[#D97706]" />
+                          <p className="text-[12px] font-medium text-[#111111]">Image file missing</p>
+                          <p className="text-[11px] mt-0.5">Click Edit to upload a new photo.</p>
+                        </div>
+                      ) : (
+                        <img
+                          src={p.primaryImage}
+                          alt={p.title}
+                          onError={() => setBrokenImgIds((prev) => ({ ...prev, [p.id]: true }))}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      )}
                       {p.originalPrice && p.originalPrice > p.price ? (
                         <span
                           style={{ backgroundColor: p.saleColor || '#DC2626' }}
@@ -902,14 +1198,25 @@ export default function AdminStudio({ onNavigateStorefront }) {
                           New
                         </span>
                       ) : null}
+                      {stockQty <= 0 ? (
+                        <span className="absolute top-2.5 right-2.5 px-2 py-0.5 bg-[#DC2626] text-white text-[10px] uppercase tracking-wider font-medium rounded-[2px]">
+                          Out of Stock
+                        </span>
+                      ) : stockQty <= 5 ? (
+                        <span className="absolute top-2.5 right-2.5 px-2 py-0.5 bg-[#D97706] text-white text-[10px] uppercase tracking-wider font-medium rounded-[2px]">
+                          Low Stock
+                        </span>
+                      ) : null}
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between">
                       <div>
                         <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#666666]">
-                          <span>
+                          <span className="truncate pr-2">
                             {p.gender} · {p.category}
                           </span>
-                          <span className="tabular-nums">Stock: {p.stock ?? 0}</span>
+                          <span className={`tabular-nums shrink-0 ${stockQty <= 0 ? 'text-[#DC2626] font-semibold' : stockQty <= 5 ? 'text-[#D97706] font-semibold' : ''}`}>
+                            Stock: {stockQty}
+                          </span>
                         </div>
                         <h3 className="text-[15px] font-medium text-[#111111] mt-1">{p.title}</h3>
                         <div className="flex items-baseline gap-2 mt-1 tabular-nums">
@@ -944,19 +1251,22 @@ export default function AdminStudio({ onNavigateStorefront }) {
                         </button>
                         <button
                           type="button"
+                          disabled={deletingProductId === p.id}
                           onClick={() => handleDeleteProduct(p)}
-                          className="h-9 px-3 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] text-[12px] font-medium rounded-[2px]"
+                          className="h-9 px-3 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] disabled:opacity-50 text-[12px] font-medium rounded-[2px]"
                         >
-                          Delete
+                          {deletingProductId === p.id ? 'Deleting...' : 'Delete'}
                         </button>
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
-        )}
+          );
+        })()}
 
         {/* Website Settings Tab */}
         {activeTab === 'settings' && (
@@ -1007,20 +1317,31 @@ export default function AdminStudio({ onNavigateStorefront }) {
                     <span>Upload</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       className="hidden"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
-                        if (!file) return;
-                        const dataUrl = await fileToDataUrl(file);
-                        const data = await api.uploadImage(file.name, dataUrl);
-                        if (data.ok) {
-                          setSettingsForm((prev) => ({ ...prev, logoUrl: data.url }));
-                          await api.saveSettings({ logoUrl: data.url });
-                          await loadAll();
-                          toast('Logo updated & previous logo removed');
-                        }
                         e.target.value = '';
+                        if (!file) return;
+                        const err = validateImageFile(file);
+                        if (err) {
+                          toast(err);
+                          return;
+                        }
+                        try {
+                          const dataUrl = await fileToDataUrl(file);
+                          const data = await api.uploadImage(file.name, dataUrl);
+                          if (data.ok && data.url) {
+                            setSettingsForm((prev) => ({ ...prev, logoUrl: data.url }));
+                            await api.saveSettings({ logoUrl: data.url });
+                            await loadAll();
+                            toast('Logo updated & saved');
+                          } else {
+                            toast(data.error || 'Logo upload failed');
+                          }
+                        } catch (uploadErr) {
+                          toast(uploadErr.message || 'Logo upload failed');
+                        }
                       }}
                     />
                   </label>
@@ -1104,7 +1425,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
                       <span>Upload Slide(s)</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         multiple
                         className="hidden"
                         onChange={(e) => {
@@ -1614,6 +1935,221 @@ export default function AdminStudio({ onNavigateStorefront }) {
 
               <hr className="border-[#E5E5E5]" />
 
+              {/* India Commerce, GST, Shipping & Payments */}
+              <div className="p-4 border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px] space-y-4">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-[#111111]">India Shipping, GST &amp; Payment Methods</h3>
+                  <p className="text-[11px] text-[#666666]">
+                    UPI checkout is enabled automatically only when a valid Merchant UPI ID is configured below.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">Shipping Charge (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={settingsForm.shippingChargeINR}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, shippingChargeINR: e.target.value })}
+                      className="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">GST (%)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="28"
+                      step="0.5"
+                      value={settingsForm.gstPercent}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, gstPercent: e.target.value })}
+                      className="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div className="flex flex-col justify-end pb-2">
+                    <label className="inline-flex items-center gap-2 text-[12px] font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settingsForm.gstInclusive}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, gstInclusive: e.target.checked })}
+                        className="w-4 h-4 accent-black"
+                      />
+                      <span>Prices inclusive of GST</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E5E5E5]">
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">Merchant UPI ID (Optional)</label>
+                    <input
+                      type="text"
+                      placeholder="aditiboutique@upi"
+                      value={settingsForm.upiId}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, upiId: e.target.value })}
+                      className="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">UPI Display Name</label>
+                    <input
+                      type="text"
+                      placeholder="Aditi Boutique"
+                      value={settingsForm.upiMerchantName}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, upiMerchantName: e.target.value })}
+                      className="w-full h-10 px-3 border border-[#E5E5E5] bg-white rounded-[2px] text-[13px]"
+                    />
+                  </div>
+                </div>
+
+                <label className="inline-flex items-center gap-2 text-[12px] font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={settingsForm.codEnabled}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, codEnabled: e.target.checked })}
+                    className="w-4 h-4 accent-black"
+                  />
+                  <span>Enable Cash on Delivery (COD)</span>
+                </label>
+              </div>
+
+              {/* Discount / Coupon Codes */}
+              <div className="p-4 border border-[#E5E5E5] bg-[#F7F7F7] rounded-[2px] space-y-3">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-[#111111]">Discount / Coupon Codes</h3>
+                  <p className="text-[11px] text-[#666666]">
+                    Create codes validated directly by the server during checkout (e.g. WELCOME10).
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <input
+                    type="text"
+                    placeholder="CODE"
+                    value={newCoupon.code}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
+                    className="h-9 px-2.5 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px] uppercase font-mono"
+                  />
+                  <select
+                    value={newCoupon.type}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, type: e.target.value })}
+                    className="h-9 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px]"
+                  >
+                    <option value="percent">% Off</option>
+                    <option value="flat">₹ Flat</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Value"
+                    value={newCoupon.value}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, value: e.target.value })}
+                    className="h-9 px-2.5 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px] tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Min ₹"
+                    value={newCoupon.minOrder}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, minOrder: e.target.value })}
+                    className="h-9 px-2.5 border border-[#E5E5E5] bg-white rounded-[2px] text-[12px] tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const code = newCoupon.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+                      const value = Number(newCoupon.value);
+                      if (code.length < 3) {
+                        toast('Coupon code must be at least 3 characters');
+                        return;
+                      }
+                      if (!Number.isFinite(value) || value <= 0) {
+                        toast('Enter a valid discount value');
+                        return;
+                      }
+                      if ((settingsForm.coupons || []).some((c) => c.code === code)) {
+                        toast('Coupon code already exists');
+                        return;
+                      }
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        coupons: [
+                          ...(prev.coupons || []),
+                          {
+                            code,
+                            type: newCoupon.type,
+                            value: newCoupon.type === 'percent' ? Math.min(90, value) : Math.round(value),
+                            minOrder: Math.max(0, Math.round(Number(newCoupon.minOrder || 0))),
+                            active: true,
+                          },
+                        ],
+                      }));
+                      setNewCoupon({ code: '', type: 'percent', value: '', minOrder: '' });
+                    }}
+                    className="col-span-2 sm:col-span-1 h-9 px-3 bg-[#000000] hover:bg-[#262626] text-white text-[12px] font-medium rounded-[2px]"
+                  >
+                    + Add
+                  </button>
+                </div>
+
+                {(settingsForm.coupons || []).length === 0 ? (
+                  <p className="text-[11px] text-[#666666]">No coupon codes created yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {(settingsForm.coupons || []).map((cp, idx) => (
+                      <div
+                        key={cp.code}
+                        className="flex items-center justify-between gap-2 px-3 py-2 bg-white border border-[#E5E5E5] rounded-[2px] text-[12px]"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-semibold text-[#111111]">{cp.code}</span>
+                          <span className="text-[#666666]">
+                            {cp.type === 'percent' ? `${cp.value}% off` : `${formatINR(cp.value)} off`}
+                            {cp.minOrder > 0 ? ` · min ${formatINR(cp.minOrder)}` : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSettingsForm((prev) => ({
+                                ...prev,
+                                coupons: prev.coupons.map((x, i) =>
+                                  i === idx ? { ...x, active: !x.active } : x
+                                ),
+                              }))
+                            }
+                            className={`text-[11px] font-medium px-2 py-0.5 rounded-[2px] border ${
+                              cp.active !== false
+                                ? 'border-[#16A34A] text-[#16A34A]'
+                                : 'border-[#E5E5E5] text-[#666666]'
+                            }`}
+                          >
+                            {cp.active !== false ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${cp.code}`}
+                            onClick={() =>
+                              setSettingsForm((prev) => ({
+                                ...prev,
+                                coupons: prev.coupons.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="text-[#666666] hover:text-[#DC2626]"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <hr className="border-[#E5E5E5]" />
+
               <div>
                 <label className="block text-[12px] font-medium mb-1">
                   Admin WhatsApp Number (with country code, e.g. 919876543210)
@@ -1649,9 +2185,10 @@ export default function AdminStudio({ onNavigateStorefront }) {
 
               <button
                 type="submit"
-                className="h-11 px-6 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px]"
+                disabled={savingSettings}
+                className="h-11 px-6 bg-[#000000] hover:bg-[#262626] disabled:opacity-60 text-white text-[13px] font-medium rounded-[2px]"
               >
-                Save Website Settings
+                {savingSettings ? 'Saving Settings...' : 'Save Website Settings'}
               </button>
             </form>
 
@@ -1758,13 +2295,23 @@ export default function AdminStudio({ onNavigateStorefront }) {
         {/* Orders Tab */}
         {activeTab === 'orders' && (
           <section className="space-y-6">
-            <div>
-              <h1 className="heading-tight text-[22px] font-semibold">Orders</h1>
-              <p className="text-[13px] text-[#666666] mt-0.5">
-                All orders placed on the storefront.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="heading-tight text-[22px] font-semibold">Orders &amp; Fulfillment</h1>
+                <p className="text-[13px] text-[#666666] mt-0.5">
+                  Verify payments, update order status, assign courier company &amp; AWB tracking number, and notify clients.
+                </p>
+              </div>
+              <div className="text-[11px] px-3 py-1.5 bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] text-[#666666] self-start">
+                Live Courier API:{' '}
+                <strong className="text-[#111111]">
+                  {Array.isArray(adminStats?.liveTrackingProviders) && adminStats.liveTrackingProviders.length > 0
+                    ? adminStats.liveTrackingProviders.join(', ')
+                    : 'Not configured (official portal links active)'}
+                </strong>
+              </div>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-4">
               {orders.length === 0 ? (
                 <p className="py-8 text-center text-[#666666] border border-[#E5E5E5] rounded-[2px]">
                   No orders placed yet.
@@ -1774,69 +2321,224 @@ export default function AdminStudio({ onNavigateStorefront }) {
                   .slice()
                   .reverse()
                   .map((o) => {
-                    const isPending = o.status === 'Pending Confirmation';
+                    const isDelivered = o.status === 'Delivered';
                     const isConfirmed = o.status === 'Confirmed';
-                    const statusColor = isConfirmed
+                    const isCancelled = o.status === 'Cancelled';
+                    const statusColor = isDelivered || isConfirmed
                       ? 'text-[#16A34A]'
-                      : isPending
-                        ? 'text-[#D97706]'
-                        : 'text-[#DC2626]';
+                      : isCancelled
+                        ? 'text-[#DC2626]'
+                        : 'text-[#D97706]';
+                    const totalAmt = o.total ?? o.subtotalUSD ?? 0;
+                    const storedCourier = o.courierName || '';
+                    const isPresetCourier = !storedCourier || COURIER_NAMES.includes(storedCourier);
+                    const draft = orderDrafts[o.orderId] || {
+                      courierSelect: isPresetCourier ? storedCourier : '__custom__',
+                      courierCustom: isPresetCourier ? '' : storedCourier,
+                      trackingNumber: o.trackingNumber || '',
+                      trackingUrl: o.trackingUrl || '',
+                    };
+                    const effectiveCourier =
+                      draft.courierSelect === '__custom__' ? draft.courierCustom.trim() : draft.courierSelect;
+                    const previewTrackUrl =
+                      o.officialTrackingUrl ||
+                      getOfficialTrackingUrl(effectiveCourier, draft.trackingNumber, draft.trackingUrl);
                     return (
                       <div
                         key={o.orderId}
-                        className="p-4 border border-[#E5E5E5] rounded-[2px] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        className="p-4 sm:p-5 border border-[#E5E5E5] bg-white rounded-[2px] space-y-3"
                       >
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold tabular-nums">#{o.orderId}</span>
-                            <span className={`text-[11px] font-medium uppercase tracking-wider ${statusColor}`}>
-                              {o.status}
-                            </span>
-                            <span className="text-[12px] text-[#666666]">
-                              {new Date(o.createdAt).toLocaleString()}
-                            </span>
-                          </div>
-                          {(o.customerEmail || o.customerPhone) && (
-                            <p className="text-[12px] text-[#666666] mt-0.5">
-                              Client: {[o.customerName, o.customerEmail, o.customerPhone].filter(Boolean).join(' · ')}
+                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold tabular-nums">#{o.orderId}</span>
+                              <span className={`text-[11px] font-medium uppercase tracking-wider ${statusColor}`}>
+                                {o.status}
+                              </span>
+                              <span className="text-[11px] px-2 py-0.5 bg-[#F7F7F7] border border-[#E5E5E5] rounded-[2px] text-[#111111]">
+                                {o.paymentMethod || 'COD'} · {o.paymentStatus || 'Pending'}
+                              </span>
+                              <span className="text-[12px] text-[#666666]">
+                                {new Date(o.createdAt).toLocaleString()}
+                              </span>
+                            </div>
+                            {(o.customerEmail || o.customerPhone || o.customerName) && (
+                              <p className="text-[12px] text-[#666666]">
+                                Client: {[o.customerName, o.customerEmail, o.customerPhone].filter(Boolean).join(' · ')}
+                              </p>
+                            )}
+                            {o.shippingAddress && (
+                              <p className="text-[12px] text-[#666666]">
+                                Ship To: {o.shippingAddress.fullName}, {o.shippingAddress.addressLine},{' '}
+                                {o.shippingAddress.city}, {o.shippingAddress.state} — {o.shippingAddress.pinCode}
+                              </p>
+                            )}
+                            {o.upiReference && (
+                              <p className="text-[12px] text-[#111111] font-mono">
+                                UPI Ref (UTR): {o.upiReference}
+                              </p>
+                            )}
+                            <p className="text-[13px] text-[#111111] pt-1">
+                              {(o.items || []).map((i) => `${i.qty}× ${i.title} (${i.size}${i.color ? `, ${i.color}` : ''})`).join(', ')}
                             </p>
-                          )}
-                          <p className="text-[13px] text-[#111111] mt-1">
-                            {o.items.map((i) => `${i.qty}× ${i.title} (${i.size})`).join(', ')}
-                          </p>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#666666] tabular-nums">
+                              <span>Subtotal: {formatINR(o.subtotal ?? totalAmt)}</span>
+                              {o.discountAmount > 0 && (
+                                <span className="text-[#16A34A]">
+                                  Discount ({o.discountCode}): -{formatINR(o.discountAmount)}
+                                </span>
+                              )}
+                              <span>Shipping: {o.shippingCharge > 0 ? formatINR(o.shippingCharge) : 'Free'}</span>
+                              {o.gstPercent > 0 && (
+                                <span>
+                                  GST ({o.gstPercent}% {o.gstInclusive !== false ? 'incl.' : 'added'}): {formatINR(o.gstAmount || 0)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                            <span className="font-semibold tabular-nums text-[17px]">
+                              {formatINR(totalAmt)}
+                            </span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <select
+                                aria-label={`Order status for ${o.orderId}`}
+                                value={o.status}
+                                onChange={(e) => handleOrderUpdate(o, { status: e.target.value })}
+                                className="h-9 px-2.5 border border-[#E5E5E5] rounded-[2px] bg-white text-[12px] font-medium"
+                              >
+                                {ORDER_STATUSES.map((st) => (
+                                  <option key={st} value={st}>
+                                    {st}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                aria-label={`Payment status for ${o.orderId}`}
+                                value={o.paymentStatus || 'Pending on Delivery'}
+                                onChange={(e) => handleOrderUpdate(o, { paymentStatus: e.target.value })}
+                                className="h-9 px-2.5 border border-[#E5E5E5] rounded-[2px] bg-white text-[12px]"
+                              >
+                                {PAYMENT_STATUSES.map((pst) => (
+                                  <option key={pst} value={pst}>
+                                    {pst}
+                                  </option>
+                                ))}
+                              </select>
+                              <a
+                                href={buildClientWhatsAppUrl(o)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="h-9 px-3 border border-[#16A34A] text-[#16A34A] hover:bg-[#16A34A] hover:text-white text-[12px] font-medium rounded-[2px] inline-flex items-center gap-1.5"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                <span>WhatsApp</span>
+                              </a>
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-wrap shrink-0">
-                          <span className="font-semibold tabular-nums text-[15px] mr-1">
-                            {formatINR(o.subtotalUSD)}
-                          </span>
-                          {isConfirmed && (
-                            <a
-                              href={buildClientWhatsAppUrl(o)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="h-9 px-3 border border-[#16A34A] text-[#16A34A] hover:bg-[#16A34A] hover:text-white text-[12px] font-medium rounded-[2px] inline-flex items-center gap-1.5"
+
+                        <div className="pt-3 border-t border-[#E5E5E5] space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                            <select
+                              aria-label={`Courier company for ${o.orderId}`}
+                              value={draft.courierSelect}
+                              onChange={(e) =>
+                                setOrderDrafts((prev) => ({
+                                  ...prev,
+                                  [o.orderId]: { ...draft, courierSelect: e.target.value },
+                                }))
+                              }
+                              className="h-9 px-2.5 border border-[#E5E5E5] rounded-[2px] bg-white text-[12px]"
                             >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>Client WhatsApp</span>
-                            </a>
-                          )}
-                          {isPending && (
-                            <>
+                              <option value="">Select Courier Company</option>
+                              {COURIER_NAMES.map((name) => (
+                                <option key={name} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                              <option value="__custom__">Other / Custom Courier</option>
+                            </select>
+
+                            {draft.courierSelect === '__custom__' && (
+                              <input
+                                type="text"
+                                placeholder="Enter courier name"
+                                value={draft.courierCustom}
+                                onChange={(e) =>
+                                  setOrderDrafts((prev) => ({
+                                    ...prev,
+                                    [o.orderId]: { ...draft, courierCustom: e.target.value },
+                                  }))
+                                }
+                                className="h-9 px-3 border border-[#E5E5E5] rounded-[2px] text-[12px]"
+                              />
+                            )}
+
+                            <input
+                              type="text"
+                              placeholder="Actual AWB tracking number"
+                              value={draft.trackingNumber}
+                              onChange={(e) =>
+                                setOrderDrafts((prev) => ({
+                                  ...prev,
+                                  [o.orderId]: { ...draft, trackingNumber: e.target.value },
+                                }))
+                              }
+                              className="h-9 px-3 border border-[#E5E5E5] rounded-[2px] text-[12px] font-mono"
+                            />
+
+                            <input
+                              type="url"
+                              placeholder="Custom official URL (optional)"
+                              value={draft.trackingUrl}
+                              onChange={(e) =>
+                                setOrderDrafts((prev) => ({
+                                  ...prev,
+                                  [o.orderId]: { ...draft, trackingUrl: e.target.value },
+                                }))
+                              }
+                              className="h-9 px-3 border border-[#E5E5E5] rounded-[2px] text-[12px]"
+                            />
+
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => handleOrderStatus(o, 'Confirmed')}
-                                className="h-9 px-3.5 bg-[#000000] hover:bg-[#262626] text-white text-[12px] font-medium rounded-[2px]"
+                                disabled={updatingOrderId === o.orderId}
+                                onClick={() =>
+                                  handleOrderUpdate(o, {
+                                    courierName: effectiveCourier,
+                                    trackingNumber: draft.trackingNumber,
+                                    trackingUrl: draft.trackingUrl,
+                                  })
+                                }
+                                className="flex-1 h-9 px-3.5 bg-[#000000] hover:bg-[#262626] disabled:opacity-60 text-white text-[12px] font-medium rounded-[2px] shrink-0"
                               >
-                                Confirm &amp; WhatsApp
+                                {updatingOrderId === o.orderId ? 'Saving...' : 'Save Tracking'}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOrderStatus(o, 'Cancelled')}
-                                className="h-9 px-3 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] text-[12px] font-medium rounded-[2px]"
-                              >
-                                Cancel
-                              </button>
-                            </>
+                              {previewTrackUrl && (
+                                <a
+                                  href={previewTrackUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Open official courier tracking link"
+                                  className="h-9 px-2.5 border border-[#E5E5E5] hover:border-[#111111] rounded-[2px] inline-flex items-center justify-center shrink-0"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                          {(o.trackingUpdatedAt || o.shippedAt) && (
+                            <p className="text-[11px] text-[#666666] tabular-nums">
+                              {o.shippedAt
+                                ? `Shipped: ${new Date(o.shippedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} · `
+                                : ''}
+                              {o.trackingUpdatedAt
+                                ? `Tracking last saved: ${new Date(o.trackingUpdatedAt).toLocaleString('en-IN')}`
+                                : ''}
+                            </p>
                           )}
                         </div>
                       </div>
@@ -1850,12 +2552,33 @@ export default function AdminStudio({ onNavigateStorefront }) {
         {/* Uploaded Photos Tab */}
         {activeTab === 'uploads' && (
           <section className="space-y-6">
-            <div>
-              <h1 className="heading-tight text-[22px] font-semibold">Uploaded Photos</h1>
-              <p className="text-[13px] text-[#666666] mt-0.5">
-                All images uploaded to <code>/uploads/</code>. Delete unused photos or copy their URLs.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="heading-tight text-[22px] font-semibold">Uploaded Photos</h1>
+                <p className="text-[13px] text-[#666666] mt-0.5">
+                  Storage: <strong>{storageInfo.label}</strong>. JPG, JPEG, PNG, and WebP up to 5 MB.
+                </p>
+              </div>
+              <label className="h-11 px-5 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px] inline-flex items-center gap-2 cursor-pointer self-start">
+                <Upload className="w-4 h-4" />
+                <span>Upload Photo(s)</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    handleDirectLibraryUpload(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
             </div>
+            {!storageInfo.persistent && (
+              <div className="p-3.5 bg-[#FFFBEB] border border-[#FCD34D] text-[#92400E] text-[12px] rounded-[2px]">
+                Warning: Serverless /tmp storage is temporary. Set Cloudinary environment variables for permanent cloud uploads.
+              </div>
+            )}
             {uploads.length === 0 ? (
               <p className="py-12 text-center text-[#666666] border border-[#E5E5E5] rounded-[2px]">
                 No uploaded photos yet.
@@ -1869,6 +2592,13 @@ export default function AdminStudio({ onNavigateStorefront }) {
                   >
                     <div className="relative bg-[#F7F7F7]">
                       <img src={u.url} alt={u.filename} className="aspect-[3/4] w-full object-cover" />
+                      <span
+                        className={`absolute top-2 left-2 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded-[2px] ${
+                          u.inUse ? 'bg-[#111111] text-white' : 'bg-white/95 border border-[#E5E5E5] text-[#666666]'
+                        }`}
+                      >
+                        {u.inUse ? 'In Use' : 'Unused'}
+                      </span>
                     </div>
                     <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
                       <div>
@@ -1883,8 +2613,10 @@ export default function AdminStudio({ onNavigateStorefront }) {
                           onClick={async () => {
                             try {
                               await navigator.clipboard.writeText(u.url);
-                            } catch { }
-                            toast('Photo URL copied');
+                              toast('Photo URL copied');
+                            } catch {
+                              toast('Could not copy automatically — URL: ' + u.url);
+                            }
                           }}
                           className="flex-1 h-8 border border-[#E5E5E5] hover:border-[#111111] text-[11px] font-medium rounded-[2px]"
                         >
@@ -1894,9 +2626,17 @@ export default function AdminStudio({ onNavigateStorefront }) {
                           type="button"
                           aria-label="Delete photo"
                           onClick={async () => {
-                            await api.deleteUpload(u.url);
-                            toast('Uploaded photo deleted');
-                            loadAll();
+                            const msg = u.inUse
+                              ? 'This photo is currently used by a product or site setting. Delete it anyway?'
+                              : 'Delete this uploaded photo permanently?';
+                            if (!window.confirm(msg)) return;
+                            try {
+                              await api.deleteUpload(u.url);
+                              toast('Uploaded photo deleted');
+                              loadAll();
+                            } catch (err) {
+                              toast(err.message || 'Delete failed');
+                            }
                           }}
                           className="w-8 h-8 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] flex items-center justify-center rounded-[2px]"
                         >
@@ -2337,6 +3077,7 @@ export default function AdminStudio({ onNavigateStorefront }) {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {[0, 1, 2, 3].map((sIdx) => {
                           const url = c.images?.[sIdx] || '';
+                          const isUploading = uploadingSlot === `${cIdx}-${sIdx}`;
                           return (
                             <div key={sIdx} className="flex items-center gap-1.5">
                               {url ? (
@@ -2366,12 +3107,12 @@ export default function AdminStudio({ onNavigateStorefront }) {
                                 }}
                                 className="flex-1 min-w-0 h-8 px-2 border border-[#E5E5E5] bg-white rounded-[2px] text-[11px]"
                               />
-                              <label className="h-8 px-2 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1 cursor-pointer text-[11px] font-medium shrink-0">
+                              <label className={`h-8 px-2 border border-[#E5E5E5] hover:border-[#111111] bg-white rounded-[2px] inline-flex items-center gap-1 cursor-pointer text-[11px] font-medium shrink-0 ${isUploading ? 'opacity-50 pointer-events-none' : ''}`}>
                                 <Upload className="w-3 h-3" />
-                                <span>Upload</span>
+                                <span>{isUploading ? '...' : 'Upload'}</span>
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept="image/jpeg,image/png,image/webp"
                                   className="hidden"
                                   onChange={(e) => {
                                     handleColorSlotUpload(cIdx, sIdx, e.target.files?.[0]);
@@ -2379,6 +3120,26 @@ export default function AdminStudio({ onNavigateStorefront }) {
                                   }}
                                 />
                               </label>
+                              {url && (
+                                <button
+                                  type="button"
+                                  aria-label={`Remove photo ${sIdx + 1}`}
+                                  onClick={() =>
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      colors: prev.colors.map((item, i) => {
+                                        if (i !== cIdx) return item;
+                                        const nextImgs = [...item.images];
+                                        nextImgs[sIdx] = '';
+                                        return { ...item, images: nextImgs };
+                                      }),
+                                    }))
+                                  }
+                                  className="w-7 h-8 border border-[#E5E5E5] hover:border-[#DC2626] hover:text-[#DC2626] bg-white rounded-[2px] inline-flex items-center justify-center shrink-0"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              )}
                             </div>
                           );
                         })}
@@ -2410,9 +3171,10 @@ export default function AdminStudio({ onNavigateStorefront }) {
 
               <button
                 type="submit"
-                className="w-full h-11 bg-[#000000] hover:bg-[#262626] text-white text-[13px] font-medium rounded-[2px]"
+                disabled={savingProduct}
+                className="w-full h-11 bg-[#000000] hover:bg-[#262626] disabled:opacity-60 text-white text-[13px] font-medium rounded-[2px]"
               >
-                Save Product
+                {savingProduct ? 'Saving Product...' : 'Save Product'}
               </button>
             </form>
           </div>

@@ -30,6 +30,107 @@ export const NAMED_COLORS = [
   { name: 'Terracotta', hex: '#C05A3C' },
 ];
 
+export const ORDER_STATUSES = [
+  'Confirmed',
+  'Processing',
+  'Shipped',
+  'Out for Delivery',
+  'Delivered',
+  'Cancelled',
+  'Pending Confirmation',
+];
+
+export const PAYMENT_STATUSES = [
+  'Pending on Delivery',
+  'Pending UPI Verification',
+  'Paid',
+  'Refunded',
+];
+
+export const INDIAN_STATES = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+];
+
+export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+export function validateImageFile(file) {
+  if (!file) return 'No file selected.';
+  const mime = String(file.type || '').toLowerCase();
+  const name = String(file.name || '').toLowerCase();
+  const extOk = /\.(jpe?g|png|webp)$/.test(name);
+  if (!ALLOWED_IMAGE_MIME.includes(mime) && !extOk) {
+    return 'Only JPG, JPEG, PNG, and WebP images are supported.';
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return 'Image must be 5 MB or smaller.';
+  }
+  return '';
+}
+
+export function normalizeIndianPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
+}
+
+export function isValidIndianPhone(raw) {
+  return /^[6-9]\d{9}$/.test(normalizeIndianPhone(raw));
+}
+
+export function isValidPinCode(raw) {
+  return /^[1-9]\d{5}$/.test(String(raw || '').trim());
+}
+
+export function isValidUpiId(raw) {
+  const val = String(raw || '').trim();
+  return !val || /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z0-9.-]{2,64}$/.test(val);
+}
+
+export function buildUpiDeepLink({ upiId, merchantName = 'Aditi Boutique', amount, note = 'Aditi Boutique Order' }) {
+  if (!upiId) return '';
+  const params = new URLSearchParams({
+    pa: upiId,
+    pn: merchantName,
+    am: String(Math.max(1, Math.round(Number(amount || 0)))),
+    cu: 'INR',
+    tn: note,
+  });
+  return `upi://pay?${params.toString()}`;
+}
+
 export function formatINR(amount) {
   const rounded = Math.round(Number(amount) || 0);
   return `₹${rounded.toLocaleString('en-IN')}`;

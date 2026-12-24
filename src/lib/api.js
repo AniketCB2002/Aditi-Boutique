@@ -1,4 +1,5 @@
 const ADMIN_TOKEN_KEY = 'ab_admin_token';
+const CART_ID_KEY = 'ab_cart_id';
 
 export function getAdminToken() {
   try {
@@ -15,20 +16,36 @@ export function setAdminToken(token) {
   } catch {}
 }
 
+function getCartId() {
+  try {
+    let id = localStorage.getItem(CART_ID_KEY);
+    if (!id) {
+      id = `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(CART_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'default';
+  }
+}
+
 async function apiFetch(url, options = {}) {
   const token = getAdminToken();
   const res = await fetch(url, {
     cache: 'no-store',
+    ...options,
     headers: {
       'Content-Type': 'application/json',
+      'X-Cart-Id': getCartId(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
-    ...options,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
@@ -42,6 +59,7 @@ export const api = {
   adminForgotPassword: (payload) =>
     apiFetch('/api/admin/forgot-password', { method: 'POST', body: JSON.stringify(payload) }),
   adminVerify: () => apiFetch('/api/admin/verify'),
+  adminStats: () => apiFetch('/api/admin/stats').then((d) => d.stats || {}),
   adminChangePassword: (currentPassword, newPassword) =>
     apiFetch('/api/admin/change-password', {
       method: 'POST',
@@ -80,12 +98,27 @@ export const api = {
   loginCustomer: (payload) => apiFetch('/api/customers/login', { method: 'POST', body: JSON.stringify(payload) }),
 
   getOrders: () => apiFetch('/api/orders').then((d) => d.orders || []),
-  getOrderById: (orderId) => apiFetch(`/api/orders/${encodeURIComponent(orderId)}`).then((d) => d.order),
+  trackOrder: (orderId, phone) => {
+    const qs = new URLSearchParams({ orderId: String(orderId || '').trim(), phone: String(phone || '').trim() });
+    return apiFetch(`/api/orders/track?${qs.toString()}`);
+  },
+  getOrderById: (orderId, email = '', phone = '') => {
+    const params = new URLSearchParams();
+    if (email) params.set('email', email);
+    if (phone) params.set('phone', phone);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return apiFetch(`/api/orders/${encodeURIComponent(orderId)}${qs}`).then((d) => d.order);
+  },
   createOrder: (payload) => apiFetch('/api/orders', { method: 'POST', body: JSON.stringify(payload) }).then((d) => d.order),
-  updateOrderStatus: (orderId, status) =>
-    apiFetch(`/api/orders/${encodeURIComponent(orderId)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  updateOrderStatus: (orderId, payload) =>
+    apiFetch(`/api/orders/${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(typeof payload === 'string' ? { status: payload } : payload),
+    }),
+  validateCoupon: (code, subtotal) =>
+    apiFetch('/api/coupons/validate', { method: 'POST', body: JSON.stringify({ code, subtotal }) }),
 
-  getUploads: () => apiFetch('/api/uploads').then((d) => d.uploads || []),
+  getUploads: () => apiFetch('/api/uploads'),
   uploadImage: (filename, dataUrl) => apiFetch('/api/upload', { method: 'POST', body: JSON.stringify({ filename, dataUrl }) }),
   deleteUpload: (url) => apiFetch('/api/upload', { method: 'DELETE', body: JSON.stringify({ url }) }),
 

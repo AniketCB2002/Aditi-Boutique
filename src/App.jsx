@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Storefront from './pages/Storefront';
 import AdminStudio from './pages/AdminStudio';
+import TrackOrder from './pages/TrackOrder';
 
 export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
@@ -12,18 +13,37 @@ export default function App() {
   }, []);
 
   function navigate(to) {
-    if (window.location.pathname !== to) {
+    if (window.location.pathname + window.location.search !== to) {
       window.history.pushState({}, '', to);
-      setPathname(to);
+      setPathname(to.split('?')[0]);
       window.scrollTo(0, 0);
     }
   }
 
-  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  function navigateTrackOrder(orderId = '', phone = '') {
+    const params = new URLSearchParams();
+    if (orderId) params.set('orderId', orderId);
+    if (phone) params.set('phone', phone);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    navigate(`/track-order${qs}`);
+  }
 
-  return isAdmin ? (
-    <AdminStudio onNavigateStorefront={() => navigate('/')} />
-  ) : (
-    <Storefront onNavigateAdmin={() => navigate('/admin')} />
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  const isTrack =
+    pathname === '/track-order' ||
+    pathname.startsWith('/track-order/') ||
+    pathname === '/track';
+
+  if (isAdmin) {
+    return <AdminStudio onNavigateStorefront={() => navigate('/')} />;
+  }
+  if (isTrack) {
+    return <TrackOrder onNavigateStorefront={() => navigate('/')} />;
+  }
+  return (
+    <Storefront
+      onNavigateAdmin={() => navigate('/admin')}
+      onNavigateTrackOrder={navigateTrackOrder}
+    />
   );
 }

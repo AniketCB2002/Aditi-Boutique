@@ -99,16 +99,16 @@ export default function FilterDrawer({
             </div>
             <input
               type="range"
-              min="80"
+              min="0"
               max={maxCeiling}
-              step="10"
+              step={maxCeiling >= 5000 ? 250 : 50}
               value={effectiveMax}
               aria-label="Maximum price"
               onChange={(e) => onChangeMaxPrice(Number(e.target.value))}
               className="w-full accent-black cursor-pointer"
             />
             <div className="flex justify-between text-[11px] text-[#666666] tabular-nums mt-1">
-              <span>{formatINR(80)}</span>
+              <span>{formatINR(0)}</span>
               <span>{formatINR(maxCeiling)}</span>
             </div>
           </div>

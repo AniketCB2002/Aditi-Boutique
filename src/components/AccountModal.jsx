@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { isValidIndianPhone } from '../lib/constants';
 
 export default function AccountModal({
   open,
@@ -28,6 +29,14 @@ export default function AccountModal({
   async function handleSignup(e) {
     e.preventDefault();
     setError('');
+    if (!isValidIndianPhone(signupForm.phone)) {
+      setError('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (String(signupForm.password || '').length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
     try {
       const res = await api.registerCustomer(signupForm);
       if (res.customer) {
@@ -194,10 +203,10 @@ export default function AccountModal({
                     <input
                       type={showPass ? 'text' : 'password'}
                       required
-                      minLength={4}
+                      minLength={6}
                       value={signupForm.password}
                       onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
-                      placeholder="Minimum 4 characters"
+                      placeholder="Minimum 6 characters"
                       className="w-full h-11 pl-3 pr-10 border border-[#E5E5E5] rounded-[2px] text-[14px] focus:border-[#111111] focus:outline-none"
                     />
                     <button

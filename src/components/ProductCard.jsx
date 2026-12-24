@@ -14,10 +14,13 @@ export default function ProductCard({
   const [imgIdx, setImgIdx] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
   const [imgContain, setImgContain] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const cardRef = useRef(null);
   const swipeStartX = useRef(0);
   const swiping = useRef(false);
   const suppressClick = useRef(false);
+  const stockQty = Math.floor(Number(product.stock ?? 0));
+  const outOfStock = stockQty <= 0;
 
   const colors = Array.isArray(product.colors) && product.colors.length
     ? product.colors
@@ -43,6 +46,10 @@ export default function ProductCard({
   useEffect(() => {
     setImgIdx(0);
   }, [safeColorIdx]);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [activePhoto]);
 
   useEffect(() => {
     const el = cardRef.current;
@@ -126,22 +133,30 @@ export default function ProductCard({
         className="relative aspect-[3/4] w-full overflow-hidden bg-[#F7F7F7] cursor-pointer rounded-[2px] border border-[#E5E5E5]/70 group-hover:border-[#111111]/30 select-none editorial-transition"
         style={{ aspectRatio: '3 / 4', touchAction: 'pan-y' }}
       >
-        <img
-          src={activePhoto}
-          alt={`${product.title} — ${selectedColor.name}`}
-          draggable={false}
-          loading="lazy"
-          onLoad={(e) => {
-            const { naturalWidth, naturalHeight } = e.currentTarget;
-            if (naturalWidth && naturalHeight) {
-              const r = naturalWidth / naturalHeight;
-              setImgContain(r < 0.68 || r > 0.82);
-            }
-          }}
-          className={`w-full h-full ${imgContain ? 'object-contain' : 'object-cover'} object-center transition-all duration-300 ease-out group-hover:scale-[1.03] pointer-events-none select-none`}
-        />
+        {imgFailed || !activePhoto ? (
+          <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-[#666666] bg-[#F7F7F7]">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-[#999999]">Aditi Boutique</span>
+            <span className="text-[12px] mt-1">Photo unavailable</span>
+          </div>
+        ) : (
+          <img
+            src={activePhoto}
+            alt={`${product.title} — ${selectedColor.name}`}
+            draggable={false}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            onLoad={(e) => {
+              const { naturalWidth, naturalHeight } = e.currentTarget;
+              if (naturalWidth && naturalHeight) {
+                const r = naturalWidth / naturalHeight;
+                setImgContain(r < 0.68 || r > 0.82);
+              }
+            }}
+            className={`w-full h-full ${imgContain ? 'object-contain' : 'object-cover'} object-center transition-all duration-300 ease-out group-hover:scale-[1.03] pointer-events-none select-none`}
+          />
+        )}
 
-        {showColorTint && (
+        {showColorTint && !imgFailed && (
           <div
             className="absolute inset-0 pointer-events-none"
             style={{ backgroundColor: selectedColor.hex, mixBlendMode: 'color', opacity: 0.34 }}
@@ -149,7 +164,11 @@ export default function ProductCard({
         )}
 
         <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 pointer-events-none">
-          {isOnSale ? (
+          {outOfStock ? (
+            <span className="bg-[#111111] text-white text-[10px] font-medium tracking-[0.1em] uppercase px-2 py-0.5 rounded-[2px]">
+              Out of Stock
+            </span>
+          ) : isOnSale ? (
             <span
               style={{ backgroundColor: saleColor }}
               className="text-white text-[10px] font-medium tracking-[0.1em] uppercase px-2 py-0.5 rounded-[2px]"
@@ -161,6 +180,11 @@ export default function ProductCard({
               New
             </span>
           ) : null}
+          {!outOfStock && stockQty <= 5 && (
+            <span className="bg-white/95 text-[#D97706] text-[10px] font-medium tracking-[0.06em] uppercase px-2 py-0.5 rounded-[2px] border border-[#FCD34D]">
+              Only {stockQty} left
+            </span>
+          )}
         </div>
 
         <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 px-1.5 py-1 bg-white/90 backdrop-blur-sm border border-[#E5E5E5] rounded-full pointer-events-none">
@@ -209,7 +233,7 @@ export default function ProductCard({
             </span>
             <div className="flex flex-1 items-center justify-end gap-0.5">
               {ALL_SIZES.map((size) => {
-                const available = Array.isArray(product.sizes) && product.sizes.includes(size);
+                const available = !outOfStock && Array.isArray(product.sizes) && product.sizes.includes(size);
                 return (
                   <button
                     key={size}

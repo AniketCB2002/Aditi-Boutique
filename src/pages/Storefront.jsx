@@ -19,12 +19,13 @@ import CartDrawer from '../components/CartDrawer';
 import FilterDrawer from '../components/FilterDrawer';
 import SearchModal from '../components/SearchModal';
 import AccountModal from '../components/AccountModal';
+import OrderTrackingModal from '../components/OrderTrackingModal';
 
 const DEFAULT_HERO_IMAGES = [
   'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1800&q=85',
 ];
 
-export default function Storefront({ onNavigateAdmin }) {
+export default function Storefront({ onNavigateAdmin, onNavigateTrackOrder }) {
   const [products, setProducts] = useState([]);
   const [siteSettings, setSiteSettings] = useState({});
   const [cart, setCart] = useState([]);
@@ -76,6 +77,7 @@ export default function Storefront({ onNavigateAdmin }) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [trackingOpen, setTrackingOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -153,6 +155,7 @@ export default function Storefront({ onNavigateAdmin }) {
         setSearchOpen(false);
         setQvProductId(null);
         setAccountOpen(false);
+        setTrackingOpen(false);
         setMobileDrawerOpen(false);
         setMobileMenuOpen(false);
         setHoveredCat(null);
@@ -185,12 +188,17 @@ export default function Storefront({ onNavigateAdmin }) {
     return () => clearInterval(timer);
   }, [lookbookSlides.length, heroSwipeMs]);
 
-  // Poll active order status if pending
+  // Poll active order status if pending (passes customer email/phone for verified lookup)
   useEffect(() => {
     if (!lastOrderId || lastOrderStatus !== 'Pending Confirmation') return undefined;
+    if (!activeCustomer?.email && !activeCustomer?.phone) return undefined;
     const timer = setInterval(async () => {
       try {
-        const order = await api.getOrderById(lastOrderId);
+        const order = await api.getOrderById(
+          lastOrderId,
+          activeCustomer?.email || '',
+          activeCustomer?.phone || ''
+        );
         if (order && order.status !== lastOrderStatus) {
           setLastOrderStatus(order.status);
           if (order.status === 'Confirmed') {
@@ -202,11 +210,11 @@ export default function Storefront({ onNavigateAdmin }) {
       }
     }, 2500);
     return () => clearInterval(timer);
-  }, [lastOrderId, lastOrderStatus]);
+  }, [lastOrderId, lastOrderStatus, activeCustomer]);
 
   const maxCeiling = useMemo(() => {
     const highest = products.reduce((max, p) => Math.max(max, Number(p.price) || 0), 0);
-    return Math.max(400, Math.ceil(highest / 50) * 50);
+    return Math.max(1000, Math.ceil(highest / 500) * 500);
   }, [products]);
 
   const effectiveMaxPrice = maxPrice === Infinity ? maxCeiling : maxPrice;
@@ -235,7 +243,7 @@ export default function Storefront({ onNavigateAdmin }) {
       if (activeCategory === 'Women' && p.gender !== 'Women') return false;
       if (activeCategory === 'Men' && p.gender !== 'Men') return false;
       if (
-        !['All', 'New Arrivals'].includes(activeCategory) &&
+        !['All', 'New Arrivals', 'Women', 'Men'].includes(activeCategory) &&
         p.category !== activeCategory
       ) {
         return false;
@@ -299,14 +307,26 @@ export default function Storefront({ onNavigateAdmin }) {
   }
 
   async function handleAddToCart(product, size, color) {
+    const stockQty = Math.floor(Number(product.stock ?? 0));
+    if (stockQty <= 0) {
+      showToast(`${product.title} is currently out of stock`);
+      return;
+    }
     const chosenColor = color || product.colors?.[0]?.name || 'Default';
     const key = `${product.id}-${size}-${chosenColor}`;
+    const currentTotalForProd = cart
+      .filter((i) => i.product.id === product.id)
+      .reduce((sum, i) => sum + i.qty, 0);
+    if (currentTotalForProd + 1 > stockQty) {
+      showToast(`Only ${stockQty} unit(s) of ${product.title} available`);
+      return;
+    }
     setCart((prev) => {
       const existing = prev.find((i) => i.key === key);
       const next = existing
         ? prev.map((i) => (i.key === key ? { ...i, qty: i.qty + 1 } : i))
         : [...prev, { key, product, size, color: chosenColor, qty: 1 }];
-      api.saveCart(next).catch(() => { });
+      api.saveCart(next).catch(() => {});
       return next;
     });
     showToast(`Added ${product.title} (${size}) to bag`);
@@ -315,10 +335,22 @@ export default function Storefront({ onNavigateAdmin }) {
 
   function handleUpdateQty(key, delta) {
     setCart((prev) => {
+      const target = prev.find((i) => i.key === key);
+      if (!target) return prev;
+      if (delta > 0) {
+        const stockQty = Math.floor(Number(target.product.stock ?? 0));
+        const totalForProd = prev
+          .filter((i) => i.product.id === target.product.id)
+          .reduce((sum, i) => sum + i.qty, 0);
+        if (totalForProd + delta > stockQty) {
+          showToast(`Only ${stockQty} unit(s) available in stock`);
+          return prev;
+        }
+      }
       const next = prev
         .map((i) => (i.key === key ? { ...i, qty: i.qty + delta } : i))
         .filter((i) => i.qty > 0);
-      api.saveCart(next).catch(() => { });
+      api.saveCart(next).catch(() => {});
       return next;
     });
   }
@@ -326,51 +358,43 @@ export default function Storefront({ onNavigateAdmin }) {
   function handleRemoveCartItem(key) {
     setCart((prev) => {
       const next = prev.filter((i) => i.key !== key);
-      api.saveCart(next).catch(() => { });
+      api.saveCart(next).catch(() => {});
       return next;
     });
   }
 
-  async function submitOrderWithCustomer(customer) {
-    if (!cart.length || !customer?.email) return;
-    const subtotalUSD = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+  async function handlePlaceOrder(checkoutDetails = {}) {
+    if (!cart.length || !activeCustomer?.email) return false;
     const serializedItems = cart.map((i) => ({
       productId: i.product.id,
       title: i.product.title,
       size: i.size,
       color: i.color,
       qty: i.qty,
-      unitPriceUSD: i.product.price,
     }));
     try {
       const order = await api.createOrder({
         items: serializedItems,
-        subtotalUSD,
         currency: 'INR',
-        customerEmail: customer.email || null,
-        customerPhone: customer.phone || null,
-        customerName: customer.fullName || null,
+        customerEmail: activeCustomer.email,
+        customerPhone: activeCustomer.phone,
+        customerName: activeCustomer.fullName,
+        shippingAddress: checkoutDetails.shippingAddress,
+        paymentMethod: checkoutDetails.paymentMethod || 'COD',
+        upiReference: checkoutDetails.upiReference || '',
+        couponCode: checkoutDetails.couponCode || '',
       });
       setLastOrderId(order.orderId);
       setLastOrderStatus(order.status || 'Pending Confirmation');
       setCart([]);
       setCartOpen(true);
-      showToast(`Order #${order.orderId} submitted for confirmation`);
+      api.getProducts().then((p) => Array.isArray(p) && setProducts(p)).catch(() => {});
+      showToast(`Order #${order.orderId} placed successfully`);
+      return true;
     } catch (err) {
-      showToast(err.message || 'Checkout failed');
+      showToast(err.message || 'Order placement failed');
+      return false;
     }
-  }
-
-  async function handleCheckout() {
-    if (!cart.length) return;
-    if (!activeCustomer) {
-      setPendingOrderCheckout(true);
-      setCartOpen(false);
-      setAccountOpen(true);
-      showToast('Please sign in or register to place your order');
-      return;
-    }
-    await submitOrderWithCustomer(activeCustomer);
   }
 
   async function handleNewsletterSubmit(e) {
@@ -401,7 +425,7 @@ export default function Storefront({ onNavigateAdmin }) {
         className={`fixed top-0 left-0 right-0 z-40 border-b editorial-transition ${scrolled ? 'bg-white/85 backdrop-blur-md border-[#E5E5E5]' : 'bg-white/95 border-transparent'
           }`}
       >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 h-16 sm:h-[72px] grid grid-cols-3 items-center">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 h-16 sm:h-[72px] grid grid-cols-3 lg:grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="flex items-center">
             <button
               type="button"
@@ -412,7 +436,7 @@ export default function Storefront({ onNavigateAdmin }) {
               <Menu className="w-[22px] h-[22px]" strokeWidth={1.6} />
             </button>
 
-            <nav aria-label="Primary categories" className="hidden lg:flex items-center lg:gap-[1.25rem] xl:gap-[2rem]">
+            <nav aria-label="Primary categories" className="hidden lg:flex items-center lg:gap-4 xl:gap-6">
               {['New Arrivals', 'Women', 'Men', 'Collections'].map((cat) => {
                 const targetCat = cat === 'Collections' ? 'All' : cat;
                 const isActive = activeCategory === targetCat;
@@ -421,7 +445,7 @@ export default function Storefront({ onNavigateAdmin }) {
                     key={cat}
                     type="button"
                     onClick={() => selectCategory(cat)}
-                    className={`text-[13px] font-medium tracking-wide pb-0.5 border-b editorial-transition ${isActive
+                    className={`text-[13px] font-medium tracking-wide pb-0.5 border-b whitespace-nowrap editorial-transition ${isActive
                       ? 'text-[#111111] border-[#111111]'
                       : 'text-[#666666] hover:text-[#111111] border-transparent'
                       }`}
@@ -430,6 +454,18 @@ export default function Storefront({ onNavigateAdmin }) {
                   </button>
                 );
               })}
+              <a
+                href="/track-order"
+                onClick={(e) => {
+                  if (onNavigateTrackOrder) {
+                    e.preventDefault();
+                    onNavigateTrackOrder(lastOrderId || '', activeCustomer?.phone || '');
+                  }
+                }}
+                className="text-[13px] font-medium tracking-wide pb-0.5 border-b border-transparent text-[#666666] hover:text-[#111111] hover:border-[#111111] whitespace-nowrap editorial-transition"
+              >
+                Track My Order
+              </a>
             </nav>
           </div>
           {/* Add Logo Image */}
@@ -521,6 +557,20 @@ export default function Storefront({ onNavigateAdmin }) {
                   <User className="w-4 h-4 text-[#666666]" strokeWidth={1.6} />
                   <span>Account</span>
                 </button>
+                <a
+                  href="/track-order"
+                  onClick={(e) => {
+                    setMobileMenuOpen(false);
+                    if (onNavigateTrackOrder) {
+                      e.preventDefault();
+                      onNavigateTrackOrder(lastOrderId || '', activeCustomer?.phone || '');
+                    }
+                  }}
+                  className="w-full h-11 px-4 flex items-center gap-3 text-[13px] font-medium text-[#111111] hover:bg-[#F7F7F7] text-left"
+                >
+                  <ArrowRight className="w-4 h-4 text-[#666666]" strokeWidth={1.6} />
+                  <span>Track My Order</span>
+                </a>
                 <button
                   type="button"
                   onClick={() => {
@@ -990,9 +1040,23 @@ export default function Storefront({ onNavigateAdmin }) {
               <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[#111111] mb-4">Support</h2>
               <ul className="space-y-2.5 text-[14px] text-[#666666]">
                 <li>
+                  <a
+                    href="/track-order"
+                    onClick={(e) => {
+                      if (onNavigateTrackOrder) {
+                        e.preventDefault();
+                        onNavigateTrackOrder(lastOrderId || '', activeCustomer?.phone || '');
+                      }
+                    }}
+                    className="hover:text-[#111111] editorial-transition"
+                  >
+                    Track My Order
+                  </a>
+                </li>
+                <li>
                   <button
                     type="button"
-                    onClick={() => showToast(`Shipping & Returns — Complimentary express shipping over ${formatINR(2500)}`)}
+                    onClick={() => showToast(`Shipping & Returns — Complimentary express shipping over ${formatINR(Number(siteSettings.freeShippingThresholdUSD ?? 2500))}`)}
                     className="hover:text-[#111111] editorial-transition"
                   >
                     Shipping &amp; Returns
@@ -1048,20 +1112,6 @@ export default function Storefront({ onNavigateAdmin }) {
                   >
                     Materials &amp; Craft
                   </button>
-                </li>
-                <li>
-                  <a
-                    href="/admin"
-                    onClick={(e) => {
-                      if (onNavigateAdmin) {
-                        e.preventDefault();
-                        onNavigateAdmin();
-                      }
-                    }}
-                    className="hover:text-[#111111] font-medium text-[#111111] editorial-transition"
-                  >
-                    Studio CMS (Admin)
-                  </a>
                 </li>
               </ul>
             </div>
@@ -1143,9 +1193,25 @@ export default function Storefront({ onNavigateAdmin }) {
                     </button>
                   )
                 )}
+                <a
+                  href="/track-order"
+                  onClick={(e) => {
+                    setMobileDrawerOpen(false);
+                    if (onNavigateTrackOrder) {
+                      e.preventDefault();
+                      onNavigateTrackOrder(lastOrderId || '', activeCustomer?.phone || '');
+                    }
+                  }}
+                  className="h-12 px-2 text-left text-[16px] font-medium text-[#111111] border-b border-[#E5E5E5] flex items-center justify-between"
+                >
+                  <span>Track My Order</span>
+                  <ArrowRight className="w-4 h-4 text-[#666666]" strokeWidth={1.6} />
+                </a>
               </nav>
             </div>
-            <p className="text-[12px] text-[#666666]">Complimentary express shipping over {formatINR(2500)}.</p>
+            <p className="text-[12px] text-[#666666]">
+              Complimentary express shipping over {formatINR(Number(siteSettings.freeShippingThresholdUSD ?? 2500))}.
+            </p>
           </div>
         </div>
       )}
@@ -1154,14 +1220,38 @@ export default function Storefront({ onNavigateAdmin }) {
       <CartDrawer
         open={cartOpen}
         cart={cart}
-        freeShippingThreshold={Number(siteSettings.freeShippingThresholdUSD ?? 2500)}
+        siteSettings={siteSettings}
+        activeCustomer={activeCustomer}
         lastOrderId={lastOrderId}
         lastOrderStatus={lastOrderStatus}
         adminWhatsApp={siteSettings.adminWhatsApp || ''}
         onClose={() => setCartOpen(false)}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveCartItem}
-        onCheckout={handleCheckout}
+        onPlaceOrder={handlePlaceOrder}
+        onRequireAuth={() => {
+          setPendingOrderCheckout(true);
+          setCartOpen(false);
+          setAccountOpen(true);
+          showToast('Please sign in or register to complete checkout');
+        }}
+        onTrackOrder={(oid) => {
+          setCartOpen(false);
+          if (onNavigateTrackOrder) {
+            onNavigateTrackOrder(oid || lastOrderId || '', activeCustomer?.phone || '');
+          } else {
+            setTrackingOpen(true);
+          }
+        }}
+        onToast={showToast}
+      />
+
+      <OrderTrackingModal
+        open={trackingOpen}
+        initialOrderId={lastOrderId || ''}
+        initialPhone={activeCustomer?.phone || ''}
+        onClose={() => setTrackingOpen(false)}
+        onOpenFullPage={onNavigateTrackOrder}
       />
 
       <FilterDrawer
@@ -1214,7 +1304,7 @@ export default function Storefront({ onNavigateAdmin }) {
           } catch { }
           if (pendingOrderCheckout) {
             setPendingOrderCheckout(false);
-            await submitOrderWithCustomer(customer);
+            setCartOpen(true);
           }
         }}
         onSignOut={() => {
